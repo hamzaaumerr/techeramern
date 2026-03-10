@@ -1,9 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
 import "./ViewInventory.css";
-
-const API_BASE = "http://localhost:5000";
+import api from "../../services/apiClient";
 
 const formatMoney = (n) =>
   typeof n === "number"
@@ -31,27 +29,28 @@ export default function ViewInventory() {
 
   useEffect(() => {
     let mounted = true;
+
     (async () => {
       try {
-        const token =
-          typeof window !== "undefined" ? localStorage.getItem("token") : null;
-        const res = await axios.get(`${API_BASE}/api/inventory/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await api.get(`/inventory/${id}`);
+
         if (!mounted) return;
         setItem(res.data);
       } catch (err) {
         if (!mounted) return;
+
         const msg =
           err?.response?.data?.message ||
           (err?.response?.status === 401
             ? "Not authorized. Please log in."
             : "Failed to load item");
+
         setErrMsg(msg);
       } finally {
         if (mounted) setLoading(false);
       }
     })();
+
     return () => {
       mounted = false;
     };
@@ -61,6 +60,7 @@ export default function ViewInventory() {
     () => (item?.createdAt ? new Date(item.createdAt).toLocaleString() : ""),
     [item]
   );
+
   const updatedAt = useMemo(
     () => (item?.updatedAt ? new Date(item.updatedAt).toLocaleString() : ""),
     [item]
@@ -112,6 +112,7 @@ export default function ViewInventory() {
 
       {/* === TWO COLUMN LAYOUT START === */}
       <div className="viewinventory-layout">
+        {/* LEFT SIDE */}
         <div className="view-left">
           <div className="view-grid two">
             <div>
@@ -169,7 +170,7 @@ export default function ViewInventory() {
             </div>
           </div>
 
-          {/* Footer Meta */}
+          {/* Footer */}
           <div className="view-footer">
             <div>
               <strong>Created:</strong> {createdAt || "—"}
@@ -180,7 +181,7 @@ export default function ViewInventory() {
           </div>
         </div>
 
-        {/* RIGHT COLUMN (IMAGE) */}
+        {/* RIGHT SIDE */}
         <div className="view-right">
           <a
             href={item?.image || "#"}

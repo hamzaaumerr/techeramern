@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiEye, FiTrash2 } from "react-icons/fi";
 import "./PurchaseInvoiceList.css";
+import api from "../../services/apiClient";
 import usePaginatedList from "../../hooks/usePaginatedList";
 import SearchInput from "../../components/listing/SearchInput";
 import DateRangePicker from "../../components/listing/DateRangePicker";
@@ -17,7 +17,6 @@ import PaginationBar from "../../components/listing/PaginationBar";
 import { confirmToast } from "../../components/listing/confirmToast";
 import { formatMoney, formatDate } from "../../utils/format";
 
-const API_BASE = "http://localhost:5000";
 const CURRENCY = "PKR";
 
 export default function PurchaseInvoiceList() {
@@ -39,7 +38,7 @@ export default function PurchaseInvoiceList() {
     totalPages,
     reload,
   } = usePaginatedList({
-    url: `${API_BASE}/api/purchases/invoices`,
+    url: `/purchases/invoices`,
     initialPage: 1,
     initialLimit: 10,
     initialFilters: { search: "", dateFrom: "", dateTo: "" },
@@ -57,9 +56,7 @@ export default function PurchaseInvoiceList() {
       variant: "danger",
       onConfirm: async () => {
         try {
-          await axios.delete(`${API_BASE}/api/purchases/invoices/${invId}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
+          await api.delete(`/purchases/invoices/${invId}`);
           await reload();
           toast.success("Invoice deleted", { autoClose: 1200 });
         } catch (err) {
@@ -76,6 +73,7 @@ export default function PurchaseInvoiceList() {
     if (names.length <= 2) return names.join(", ") || "-";
     return `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
   };
+
   const itemsCount = (inv) => (inv.items ? inv.items.length : 0);
 
   return (
@@ -101,8 +99,14 @@ export default function PurchaseInvoiceList() {
             <DateRangePicker
               from={filters.dateFrom}
               to={filters.dateTo}
-              onFromChange={(v) => { setFilter("dateFrom", v); setPage(1); }}
-              onToChange={(v) => { setFilter("dateTo", v); setPage(1); }}
+              onFromChange={(v) => {
+                setFilter("dateFrom", v);
+                setPage(1);
+              }}
+              onToChange={(v) => {
+                setFilter("dateTo", v);
+                setPage(1);
+              }}
             />
           </div>
 
@@ -119,7 +123,10 @@ export default function PurchaseInvoiceList() {
         <div className="invoice-perpage">
           <PerPageSelector
             value={limit}
-            onChange={(n) => { setLimit(n); setPage(1); }}
+            onChange={(n) => {
+              setLimit(n);
+              setPage(1);
+            }}
           />
         </div>
       </div>

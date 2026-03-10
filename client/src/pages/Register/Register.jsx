@@ -1,6 +1,5 @@
 import { Formik, Form } from "formik";
 import * as Yup from "yup";
-import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 import React from "react";
 import "./Register.css";
@@ -11,18 +10,25 @@ import SelectInput from "../../components/Form/SelectInput.jsx";
 import FormRow from "../../components/Form/FormRow.jsx";
 import { FormActions } from "../../components/Form/FormActions.jsx";
 import { nameRegex, passwordStrongRegex } from "../../utils/validation.js";
+import api from "../../services/apiClient";
 
 const RegisterSchema = Yup.object({
   firstName: Yup.string()
     .trim()
-    .matches(nameRegex, "Only letters, spaces, hyphens, and apostrophes are allowed")
+    .matches(
+      nameRegex,
+      "Only letters, spaces, hyphens, and apostrophes are allowed"
+    )
     .min(2, "Min 2 characters")
     .max(50, "Max 50 characters")
     .required("First name is required"),
 
   lastName: Yup.string()
     .trim()
-    .matches(nameRegex, "Only letters, spaces, hyphens, and apostrophes are allowed")
+    .matches(
+      nameRegex,
+      "Only letters, spaces, hyphens, and apostrophes are allowed"
+    )
     .min(2, "Min 2 characters")
     .max(50, "Max 50 characters")
     .required("Last name is required"),
@@ -89,7 +95,7 @@ export default function Register() {
                 password,
               };
 
-              await axios.post("http://localhost:5000/api/auth/register", payload);
+              await api.post(`/auth/register`, payload);
 
               toast.success(
                 ({ closeToast }) => (
@@ -120,7 +126,6 @@ export default function Register() {
 
               resetForm();
             } catch (e) {
-              // ERROR TOAST
               toast.error(e.response?.data?.message || "Error registering.");
             } finally {
               setSubmitting(false);

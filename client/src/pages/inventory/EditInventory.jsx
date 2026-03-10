@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import InventoryForm, {
-  API_BASE,
   checkItemCodeAvailable,
 } from "./InventoryForm";
+import api from "../../services/apiClient";
 import "./AddInventory.css";
 
 export default function EditInventory({ authToken }) {
@@ -17,31 +16,32 @@ export default function EditInventory({ authToken }) {
     (typeof window !== "undefined" ? localStorage.getItem("token") : null);
 
   const [loading, setLoading] = useState(true);
-  const [serverItem, setServerItem] = useState(null); // raw from API
+  const [serverItem, setServerItem] = useState(null);
 
-  // Fetch existing item
+  // Fetch existing item using API client
   useEffect(() => {
     let mounted = true;
+
     (async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/inventory/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await api.get(`/inventory/${id}`);
+
         if (!mounted) return;
         setServerItem(res.data);
       } catch (e) {
-        console.error(e);
+        console.error("Load item failed:", e);
         toast.error("Failed to load item");
       } finally {
         if (mounted) setLoading(false);
       }
     })();
+
     return () => {
       mounted = false;
     };
-  }, [id, token]);
+  }, [id]);
 
-  // Map API -> Form values (ensure strings where needed)
+  // Map API → Form initial values
   const initialValues = useMemo(() => {
     if (!serverItem) {
       return {
@@ -56,6 +56,7 @@ export default function EditInventory({ authToken }) {
         imageFile: null,
       };
     }
+
     return {
       itemCode: serverItem.itemCode ?? "",
       name: serverItem.name ?? "",
@@ -69,7 +70,10 @@ export default function EditInventory({ authToken }) {
     };
   }, [serverItem]);
 
-  const handleUpdate = async (values, { setSubmitting, setFieldError }) => {
+  const handleUpdate = async (
+    values,
+    { setSubmitting, setFieldError }
+  ) => {
     try {
       if (!token) {
         toast.error("Not authorized. Please log in.");
@@ -77,9 +81,10 @@ export default function EditInventory({ authToken }) {
         return;
       }
 
-      // Only run duplicate check if itemCode changed
+      // Check if itemCode changed → run duplicate check
       const originalCode = serverItem?.itemCode || "";
       const newCode = values.itemCode.trim();
+
       if (newCode !== originalCode) {
         const available = await checkItemCodeAvailable(newCode, token);
         if (!available) {
@@ -89,47 +94,45 @@ export default function EditInventory({ authToken }) {
         }
       }
 
-      // Build multipart/form-data payload
+      // Build FormData
       const formData = new FormData();
       formData.append("itemCode", newCode);
-      formData.append("name", (values.name || "").trim());
-      formData.append("category", (values.category || "").trim());
-      formData.append("wsPrice", String(values.wsPrice));
-      formData.append("rtPrice", String(values.rtPrice));
-      formData.append("costPrice", String(values.costPrice));
-      formData.append("stockQuantity", String(values.stockQuantity ?? 0));
+      formData.append("name", values.name.trim());
+      formData.append("category", values.category.trim());
+      formData.append("wsPrice", values.wsPrice);
+      formData.append("rtPrice", values.rtPrice);
+      formData.append("costPrice", values.costPrice);
+      formData.append("stockQuantity", values.stockQuantity);
+
       if (values.description?.trim()) {
         formData.append("description", values.description.trim());
       }
 
-      // Append new image only if user selected one
       if (values.imageFile instanceof File) {
-        // must match multer field name on server: upload.single("imageFile")
         formData.append("imageFile", values.imageFile);
       }
 
-      await axios.put(`${API_BASE}/api/inventory/${id}`, formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      // Use API class for update
+      await api.put(`/inventory/${id}`, formData);
 
       toast.success("Inventory updated successfully");
       navigate("/inventory/inventory-list");
     } catch (e) {
+      console.error("Update Error:", e);
+
       if (e.response?.status === 409) {
         setFieldError(
           "itemCode",
           e.response?.data?.message || "Item code already exists"
         );
       } else if (e.response?.status === 400) {
-        // e.g., price rule or multer file validation
         toast.error(e.response?.data?.message || "Validation failed");
       } else if (e.response?.status === 401 || e.response?.status === 403) {
         toast.error("Not authorized. Admin access required.");
       } else {
-        toast.error(e.response?.data?.message || "Failed to update inventory item");
+        toast.error(
+          e.response?.data?.message || "Failed to update inventory item"
+        );
       }
     } finally {
       setSubmitting(false);

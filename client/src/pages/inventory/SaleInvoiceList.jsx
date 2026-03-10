@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiEye, FiTrash2 } from "react-icons/fi";
 import "./SaleInvoiceList.css";
+import api from "../../services/apiClient";
 import usePaginatedList from "../../hooks/usePaginatedList";
 import SearchInput from "../../components/listing/SearchInput";
 import DateRangePicker from "../../components/listing/DateRangePicker";
@@ -17,7 +17,6 @@ import PaginationBar from "../../components/listing/PaginationBar";
 import { confirmToast } from "../../components/listing/confirmToast";
 import { formatMoney, formatDate } from "../../utils/format";
 
-const API_BASE = "http://localhost:5000";
 const CURRENCY = "PKR";
 
 export default function SaleInvoiceList() {
@@ -39,7 +38,7 @@ export default function SaleInvoiceList() {
     totalPages,
     reload,
   } = usePaginatedList({
-    url: `${API_BASE}/api/sales/invoices`,
+    url: `/sales/invoices`,
     initialPage: 1,
     initialLimit: 10,
     initialFilters: { search: "", dateFrom: "", dateTo: "" },
@@ -57,9 +56,7 @@ export default function SaleInvoiceList() {
       variant: "danger",
       onConfirm: async () => {
         try {
-          await axios.delete(`${API_BASE}/api/sales/invoices/${invId}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
+          await api.delete(`/sales/invoices/${invId}`);
           await reload();
           toast.success("Invoice deleted", { autoClose: 1200 });
         } catch (err) {
@@ -79,7 +76,9 @@ export default function SaleInvoiceList() {
       <div className="invoice-header">
         <div>
           <h3 className="invoice-title">Sale Invoices</h3>
-          <p className="invoice-subtitle">Search, filter, and view all sale invoices</p>
+          <p className="invoice-subtitle">
+            Search, filter, and view all sale invoices
+          </p>
         </div>
 
         <div className="invoice-header-actions">
@@ -153,21 +152,30 @@ export default function SaleInvoiceList() {
             invoices.map((inv, idx) => (
               <TRow key={inv._id}>
                 <TCell>{(page - 1) * limit + (idx + 1)}</TCell>
+
                 <TCell>
                   <strong>#{inv.invoiceNo ?? "-"}</strong>
                 </TCell>
+
                 <TCell>{formatDate(inv.createdAt)}</TCell>
+
                 <TCell>{formatMoney(inv.subTotal, CURRENCY)}</TCell>
                 <TCell>{formatMoney(inv.discount, CURRENCY)}</TCell>
+
                 <TCell>
                   <strong>{formatMoney(inv.grandTotal, CURRENCY)}</strong>
                 </TCell>
+
                 <TCell>{customerSummary(inv)}</TCell>
                 <TCell>{itemsCount(inv)}</TCell>
+
                 <TCell>
                   <div className="actions">
                     <ActionButton title="View" variant="info">
-                      <Link to={`/inventory/sale-invoices/${inv._id}`} aria-label="View">
+                      <Link
+                        to={`/inventory/sale-invoices/${inv._id}`}
+                        aria-label="View"
+                      >
                         <FiEye size={18} />
                       </Link>
                     </ActionButton>

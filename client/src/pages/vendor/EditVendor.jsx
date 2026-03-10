@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import VendorForm, {
-  API_BASE,
-  checkVendorIdAvailable,
-} from "./VendorForm";
+import VendorForm, { checkVendorIdAvailable } from "./VendorForm";
+import api from "../../services/apiClient";
 import "./AddVendor.css";
 
 export default function EditVendor({ authToken }) {
@@ -17,7 +14,7 @@ export default function EditVendor({ authToken }) {
     (typeof window !== "undefined" ? localStorage.getItem("token") : null);
 
   const [loading, setLoading] = useState(true);
-  const [serverVendor, setServerVendor] = useState(null); // raw API data
+  const [serverVendor, setServerVendor] = useState(null);
 
   /* ---------------------- Fetch existing vendor on mount ---------------------- */
   useEffect(() => {
@@ -25,14 +22,12 @@ export default function EditVendor({ authToken }) {
 
     (async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/vendors/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-
+        const res = await api.get(`/vendors/${id}`);
         if (!mounted) return;
         setServerVendor(res.data);
       } catch (err) {
-        toast.error("Failed to load vendor details");
+        console.error("Load vendor error:", err);
+        toast.error(err?.response?.data?.message || "Failed to load vendor details");
       } finally {
         if (mounted) setLoading(false);
       }
@@ -41,7 +36,7 @@ export default function EditVendor({ authToken }) {
     return () => {
       mounted = false;
     };
-  }, [id, token]);
+  }, [id]);
 
   /* ---------------- Map API → Form initial values (always strings) ---------------- */
   const initialValues = useMemo(() => {
@@ -109,22 +104,20 @@ export default function EditVendor({ authToken }) {
         status: values.status,
       };
 
-      await axios.put(`${API_BASE}/api/vendors/${id}`, payload, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await api.put(`/vendors/${id}`, payload);
 
       toast.success("Vendor updated successfully");
       navigate("/vendor/vendor-list");
     } catch (err) {
-      if (err.response?.status === 409) {
+      if (err?.response?.status === 409) {
         setFieldError(
           "vendorId",
-          err.response?.data?.message || "Vendor ID already exists"
+          err?.response?.data?.message || "Vendor ID already exists"
         );
-      } else if (err.response?.status === 401 || err.response?.status === 403) {
+      } else if (err?.response?.status === 401 || err?.response?.status === 403) {
         toast.error("Not authorized. Admin access required.");
       } else {
-        toast.error(err.response?.data?.message || "Failed to update vendor");
+        toast.error(err?.response?.data?.message || "Failed to update vendor");
       }
     } finally {
       setSubmitting(false);
@@ -132,7 +125,6 @@ export default function EditVendor({ authToken }) {
   };
 
   /* ------------------------------- UI States ------------------------------- */
-
   if (loading) {
     return <h3 className="text-center mt-4">Loading...</h3>;
   }

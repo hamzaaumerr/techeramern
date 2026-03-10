@@ -1,11 +1,8 @@
 import React from "react";
-import axios from "axios";
 import { toast } from "react-toastify";
-import InventoryForm, {
-  API_BASE,
-  checkItemCodeAvailable,
-} from "./InventoryForm";
+import InventoryForm, { checkItemCodeAvailable } from "./InventoryForm";
 import "./AddInventory.css";
+import api from "../../services/apiClient";
 
 export default function AddInventory({ authToken }) {
   const token =
@@ -35,7 +32,7 @@ export default function AddInventory({ authToken }) {
         return;
       }
 
-      // Pre-check itemCode uniqueness via API
+      // Validate unique itemCode
       const code = (values.itemCode || "").trim();
       const available = await checkItemCodeAvailable(code, token);
       if (!available) {
@@ -44,40 +41,37 @@ export default function AddInventory({ authToken }) {
         return;
       }
 
-      // Build multipart/form-data payload
       const formData = new FormData();
       formData.append("itemCode", code);
-      formData.append("name", (values.name || "").trim());
-      formData.append("category", (values.category || "").trim());
-      formData.append("wsPrice", String(values.wsPrice));
-      formData.append("rtPrice", String(values.rtPrice));
-      formData.append("costPrice", String(values.costPrice));
-      formData.append("stockQuantity", String(values.stockQuantity ?? 0));
+      formData.append("name", values.name.trim());
+      formData.append("category", values.category.trim());
+      formData.append("wsPrice", values.wsPrice);
+      formData.append("rtPrice", values.rtPrice);
+      formData.append("costPrice", values.costPrice);
+      formData.append("stockQuantity", values.stockQuantity ?? 0);
+
       if (values.description?.trim()) {
         formData.append("description", values.description.trim());
       }
+
       if (values.imageFile instanceof File) {
-        // must match multer field name on server: upload.single("imageFile")
         formData.append("imageFile", values.imageFile);
       }
 
-      await axios.post(`${API_BASE}/api/inventory`, formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      // Send request using new API client
+      await api.post(`/inventory`, formData);
 
       toast.success("Inventory item added successfully");
       resetForm();
     } catch (e) {
+      console.error("AddInventory Error:", e);
+
       if (e.response?.status === 409) {
         setFieldError(
           "itemCode",
           e.response?.data?.message || "Item code already exists"
         );
       } else if (e.response?.status === 400) {
-        // e.g., price rule or multer file validation
         toast.error(e.response?.data?.message || "Validation failed");
       } else if (e.response?.status === 401 || e.response?.status === 403) {
         toast.error("Not authorized. Admin access required.");

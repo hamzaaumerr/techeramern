@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
 import { toast } from "react-toastify";
 import jsPDF from "jspdf";
+import api from "../../services/apiClient";
 import "./Saleinvoiceview.css";
 
-const API_BASE = "http://localhost:5000";
 const CURRENCY = "PKR";
+
 const money = (n) =>
   `${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${CURRENCY}`;
+
 const fmtDate = (val) => (val ? new Date(val).toLocaleString() : "-");
 
 export default function SaleInvoiceView() {
   const { id } = useParams();
+
   const token = useMemo(
     () => (typeof window !== "undefined" ? localStorage.getItem("token") : null),
     []
@@ -23,6 +25,8 @@ export default function SaleInvoiceView() {
 
   // ---------------- TEXT-BASED PDF ----------------
   const downloadPDF = () => {
+    if (!invoice) return;
+
     const pdf = new jsPDF({ unit: "pt", format: "a4" });
     let y = 40;
 
@@ -48,7 +52,7 @@ export default function SaleInvoiceView() {
       y += 20;
     }
 
-    // Table header
+    // Table Header
     pdf.setFont("Helvetica", "bold");
     pdf.text("#", 40, y);
     pdf.text("Item Code", 70, y);
@@ -58,17 +62,15 @@ export default function SaleInvoiceView() {
     pdf.text("Total", 470, y);
     y += 14;
 
-    pdf.setLineWidth(0.5);
     pdf.line(40, y, 550, y);
     y += 14;
 
-    // Rows
     pdf.setFont("Helvetica", "normal");
 
-    invoice.items.forEach((it, idx) => {
+    (invoice.items || []).forEach((it, idx) => {
       pdf.text(String(idx + 1), 40, y);
-      pdf.text(it.itemCode, 70, y);
-      pdf.text(it.name, 150, y);
+      pdf.text(String(it.itemCode), 70, y);
+      pdf.text(String(it.name), 150, y);
       pdf.text(money(it.salePrice), 320, y);
       pdf.text(String(it.quantity), 420, y);
       pdf.text(money(it.lineTotal), 470, y);
@@ -94,26 +96,30 @@ export default function SaleInvoiceView() {
     pdf.save(`Sale-Invoice-${invoice.invoiceNo}.pdf`);
   };
 
-  // ---------------- LOAD INVOICE ----------------
+  // ---------------- FETCH INVOICE USING API CLIENT ----------------
   useEffect(() => {
     let active = true;
+
     (async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/sales/invoices/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await api.get(`/sales/invoices/${id}`);
         if (active) setInvoice(res.data);
       } catch (err) {
-        toast.error("Failed to load invoice");
+        console.error("Invoice load error:", err);
+        toast.error(err.response?.data?.message || "Failed to load invoice");
       } finally {
         if (active) setLoading(false);
       }
     })();
-    return () => (active = false);
+
+    return () => {
+      active = false;
+    };
   }, [id, token]);
 
   if (loading)
     return <div className="pi-card" style={{ textAlign: "center" }}>Loading...</div>;
+
   if (!invoice)
     return <div className="pi-card" style={{ textAlign: "center" }}>Not found</div>;
 

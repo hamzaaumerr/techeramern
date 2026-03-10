@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiEye, FiEdit2, FiTrash2 } from "react-icons/fi";
 import "./VendorList.css";
+import api from "../../services/apiClient";
 import usePaginatedList from "../../hooks/usePaginatedList";
 import SearchInput from "../../components/listing/SearchInput";
 import PerPageSelector from "../../components/listing/PerPageSelector";
@@ -14,8 +14,6 @@ import ActionButton from "../../components/listing/ActionButton";
 import RefreshButton from "../../components/listing/RefreshButton";
 import PaginationBar from "../../components/listing/PaginationBar";
 import { confirmToast } from "../../components/listing/confirmToast";
-
-const API_BASE = "http://localhost:5000";
 
 export default function VendorList() {
   const token = useMemo(
@@ -36,7 +34,7 @@ export default function VendorList() {
     totalPages,
     reload,
   } = usePaginatedList({
-    url: `${API_BASE}/api/vendors`,
+    url: `/vendors`,
     initialPage: 1,
     initialLimit: 10,
     initialFilters: { q: "" },
@@ -53,13 +51,12 @@ export default function VendorList() {
       title: "Are you sure you want to delete this vendor?",
       onConfirm: async () => {
         try {
-          await axios.delete(`${API_BASE}/api/vendors/${id}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
+          await api.delete(`/vendors/${id}`);
           await reload();
+
           toast.success("Vendor deleted", { autoClose: 1500 });
         } catch (err) {
-          console.error(err);
+          console.error("Delete error:", err);
           toast.error(err.response?.data?.message || "Failed to delete vendor");
         }
       },
@@ -72,7 +69,9 @@ export default function VendorList() {
       <div className="vendorlist-header">
         <div>
           <h3 className="vendorlist-title">Vendor List</h3>
-          <p className="vendorlist-subtitle">Search, filter and manage all vendors.</p>
+          <p className="vendorlist-subtitle">
+            Search, filter and manage all vendors.
+          </p>
         </div>
 
         <div className="vendorlist-header-actions">
@@ -91,7 +90,7 @@ export default function VendorList() {
         </div>
       </div>
 
-      {/* Total + Per page */}
+      {/* Total + Per Page */}
       <div className="vendorlist-actions">
         <div className="vendorlist-total">
           <strong>Total:</strong> {total}
@@ -100,7 +99,10 @@ export default function VendorList() {
         <div className="vendorlist-perpage">
           <PerPageSelector
             value={limit}
-            onChange={(n) => { setLimit(n); setPage(1); }}
+            onChange={(n) => {
+              setLimit(n);
+              setPage(1);
+            }}
           />
         </div>
       </div>
@@ -135,6 +137,7 @@ export default function VendorList() {
                 <TCell>{v.phone || "-"}</TCell>
                 <TCell>{v.city || "-"}</TCell>
                 <TCell>{v.status}</TCell>
+
                 <TCell>
                   <div className="actions icons">
                     <ActionButton title="View" variant="info">
@@ -149,7 +152,11 @@ export default function VendorList() {
                       </Link>
                     </ActionButton>
 
-                    <ActionButton title="Delete" variant="danger" onClick={() => handleDelete(v._id)}>
+                    <ActionButton
+                      title="Delete"
+                      variant="danger"
+                      onClick={() => handleDelete(v._id)}
+                    >
                       <FiTrash2 size={18} />
                     </ActionButton>
                   </div>

@@ -1,9 +1,9 @@
 import React from "react";
 import { Formik, Form } from "formik";
 import * as Yup from "yup";
-import axios from "axios";
 import { toast } from "react-toastify";
 import "./AddVendor.css";
+import api from "../../services/apiClient";
 import TextInput from "../../components/Form/TextInput.jsx";
 import SelectInput from "../../components/Form/SelectInput.jsx";
 import FormRow from "../../components/Form/FormRow.jsx";
@@ -11,21 +11,17 @@ import { FormActions } from "../../components/Form/FormActions.jsx";
 import FieldWrapper from "../../components/Form/FieldWrapper.jsx";
 import { phoneRegex } from "../../utils/validation.js";
 
-export const API_BASE = "http://localhost:5000";
-
 export async function checkVendorIdAvailable(vendorId, token) {
   if (!vendorId) return true;
+
   try {
-    const res = await axios.get(`${API_BASE}/api/vendors/check-id`, {
-      params: { vendorId },
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await api.get(`/vendors/check-id`, { vendorId });
     return !!res.data?.available;
   } catch (err) {
     if (err?.response?.status === 401 || err?.response?.status === 403) {
       toast.error("Not authorized to check vendor ID. Please log in as admin.");
     }
-    return true;
+    return true; // fail-safe
   }
 }
 
@@ -51,7 +47,9 @@ export const VendorSchema = Yup.object({
   city: Yup.string().trim().max(50, "Max 50 characters"),
   country: Yup.string().trim().max(50, "Max 50 characters"),
   contactPerson: Yup.string().trim().max(100, "Max 100 characters"),
-  status: Yup.string().oneOf(["active", "inactive"], "Invalid status").default("active"),
+  status: Yup.string()
+    .oneOf(["active", "inactive"], "Invalid status")
+    .default("active"),
 });
 
 function TextAreaInput({ name, label, rows = 3, ...props }) {
@@ -81,7 +79,7 @@ export default function VendorForm({
     >
       {({ isSubmitting, setFieldValue, setFieldError }) => (
         <Form>
-          {/* 1) Name, Vendor ID (unique), Company Name */}
+          {/* 1) Name, Vendor ID, Company Name */}
           <FormRow>
             <TextInput id="name" name="name" label="Name" />
 
@@ -92,33 +90,26 @@ export default function VendorForm({
               inputMode="numeric"
               maxLength={5}
               onChange={(e) => {
-                const onlyDigits = e.target.value.replace(/\D+/g, "").slice(0, 5);
-                setFieldValue("vendorId", onlyDigits);
+                const digits = e.target.value.replace(/\D+/g, "").slice(0, 5);
+                setFieldValue("vendorId", digits);
               }}
               onBlur={async (e) => {
                 const v = (e.target.value || "").trim();
                 if (!/^\d{5}$/.test(v)) return;
+
                 const available = await checkVendorIdAvailable(v, token);
                 if (!available) setFieldError("vendorId", "Vendor ID already exists");
               }}
             />
 
-            <TextInput
-              id="companyName"
-              name="companyName"
-              label="Company Name"
-            />
+            <TextInput id="companyName" name="companyName" label="Company Name" />
           </FormRow>
 
           {/* 2) Contact Info */}
           <FormRow>
             <TextInput id="email" name="email" type="email" label="Email" />
             <TextInput id="phone" name="phone" label="Phone" />
-            <TextInput
-              id="contactPerson"
-              name="contactPerson"
-              label="Contact Person"
-            />
+            <TextInput id="contactPerson" name="contactPerson" label="Contact Person" />
           </FormRow>
 
           {/* 3) Location & Status */}

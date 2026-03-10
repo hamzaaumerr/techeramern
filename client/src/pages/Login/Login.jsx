@@ -1,6 +1,5 @@
 import { Formik, Form } from "formik";
 import * as Yup from "yup";
-import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import "./Login.css";
@@ -10,6 +9,7 @@ import ForgotPasswordDialog from "../../components/ForgotPassword/ForgotPassword
 import TextInput from "../../components/Form/TextInput.jsx";
 import PasswordInput from "../../components/Form/PasswordInput.jsx";
 import { FormActions } from "../../components/Form/FormActions.jsx";
+import api from "../../services/apiClient";
 
 const LoginSchema = Yup.object({
   email: Yup.string()
@@ -35,7 +35,7 @@ export default function Login() {
           validationSchema={LoginSchema}
           onSubmit={async (values, { setSubmitting }) => {
             try {
-              const res = await axios.post("http://localhost:5000/api/auth/login", {
+              const res = await api.post(`/auth/login`, {
                 email: values.email.trim().toLowerCase(),
                 password: values.password,
               });
@@ -43,10 +43,11 @@ export default function Login() {
               login(res.data.token, res.data.user);
 
               toast.success("Login successful.", { autoClose: 2000 });
-
               navigate("/", { replace: true });
             } catch (e) {
-              toast.error(e.response?.data?.message || "Invalid email or password.");
+              toast.error(
+                e.response?.data?.message || "Invalid email or password."
+              );
             } finally {
               setSubmitting(false);
             }

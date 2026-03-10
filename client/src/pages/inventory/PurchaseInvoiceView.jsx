@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
 import { toast } from "react-toastify";
 import jsPDF from "jspdf";
+import api from "../../services/apiClient";
 import "./Purchaseinvoiceview.css";
 
-const API_BASE = "http://localhost:5000";
 const CURRENCY = "PKR";
 
 const money = (n) =>
@@ -26,6 +25,8 @@ export default function PurchaseInvoiceView() {
 
   // ----------- TEXT-BASED PDF DOWNLOAD -----------
   const downloadPDF = () => {
+    if (!invoice) return;
+
     const pdf = new jsPDF({ unit: "pt", format: "a4" });
     let y = 40;
 
@@ -57,11 +58,11 @@ export default function PurchaseInvoiceView() {
 
     pdf.setFont("Helvetica", "normal");
 
-    invoice.items.forEach((it, idx) => {
+    (invoice.items || []).forEach((it, idx) => {
       pdf.text(String(idx + 1), 40, y);
-      pdf.text(it.itemCode, 70, y);
-      pdf.text(it.name, 150, y);
-      pdf.text(it.vendorName || "-", 280, y);
+      pdf.text(String(it.itemCode ?? "-"), 70, y);
+      pdf.text(String(it.name ?? "-"), 150, y);
+      pdf.text(String(it.vendorName || "-"), 280, y);
       pdf.text(money(it.costPrice), 380, y);
       pdf.text(String(it.quantity), 450, y);
       pdf.text(money(it.lineTotal), 500, y);
@@ -88,24 +89,25 @@ export default function PurchaseInvoiceView() {
     pdf.save(`Purchase-Invoice-${invoice.invoiceNo}.pdf`);
   };
 
-  // Load invoice
+  // Load invoice via API client
   useEffect(() => {
     let active = true;
 
     (async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/purchases/invoices/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await api.get(`/purchases/invoices/${id}`);
         if (active) setInvoice(res.data);
       } catch (err) {
-        toast.error("Failed to load invoice");
+        console.error("Load invoice error:", err);
+        toast.error(err.response?.data?.message || "Failed to load invoice");
       } finally {
         if (active) setLoading(false);
       }
     })();
 
-    return () => (active = false);
+    return () => {
+      active = false;
+    };
   }, [id, token]);
 
   if (loading)
@@ -116,7 +118,6 @@ export default function PurchaseInvoiceView() {
 
   return (
     <div className="pi-card">
-
       {/* --- HEADER --- */}
       <div className="pi-header-row">
         <div className="pi-header-left">
@@ -150,7 +151,7 @@ export default function PurchaseInvoiceView() {
           </thead>
 
           <tbody>
-            {invoice.items.map((it, idx) => (
+            {(invoice.items || []).map((it, idx) => (
               <tr key={idx}>
                 <td className="pi-text-center">{idx + 1}</td>
                 <td className="pi-text-center">{it.itemCode}</td>

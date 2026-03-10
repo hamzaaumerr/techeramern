@@ -1,7 +1,6 @@
 import React, { useEffect } from "react";
 import { Formik, Form } from "formik";
 import * as Yup from "yup";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -13,6 +12,7 @@ import ImagePicker from "../../components/Form/ImagePicker.jsx";
 import FormRow from "../../components/Form/FormRow.jsx";
 import { FormActions } from "../../components/Form/FormActions.jsx";
 import { nameRegex, passwordStrongRegex } from "../../utils/validation.js";
+import api from "../../services/apiClient";
 
 const PLACEHOLDER_IMG =
   "data:image/svg+xml;utf8," +
@@ -99,12 +99,7 @@ export default function EditProfile() {
         fd.append("profileImage", values.profileImage);
       }
 
-      const { data } = await axios.put("http://localhost:5000/api/users/me", fd, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      const { data } = await api.put("/users/me", fd);
 
       const updatedUser = data?.user || data;
       const newToken = data?.token || token;

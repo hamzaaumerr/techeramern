@@ -1,10 +1,9 @@
 import React from "react";
-import axios from "axios";
 import { toast } from "react-toastify";
 import VendorForm, {
-  API_BASE,
   checkVendorIdAvailable,
 } from "./VendorForm";
+import api from "../../services/apiClient";
 import "./AddVendor.css";
 
 export default function AddVendor({ authToken }) {
@@ -36,10 +35,9 @@ export default function AddVendor({ authToken }) {
         return;
       }
 
-      const available = await checkVendorIdAvailable(
-        values.vendorId.trim(),
-        token
-      );
+      const vendorId = values.vendorId.trim();
+      const available = await checkVendorIdAvailable(vendorId, token);
+
       if (!available) {
         setFieldError("vendorId", "This vendor ID already exists");
         setSubmitting(false);
@@ -47,7 +45,7 @@ export default function AddVendor({ authToken }) {
       }
 
       const payload = {
-        vendorId: values.vendorId.trim(),
+        vendorId,
         name: values.name.trim(),
         companyName: values.companyName.trim() || undefined,
         email: values.email.trim() || undefined,
@@ -59,9 +57,7 @@ export default function AddVendor({ authToken }) {
         status: values.status,
       };
 
-      await axios.post(`${API_BASE}/api/vendors`, payload, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await api.post(`/vendors`, payload);
 
       toast.success("Vendor added successfully");
       resetForm();
@@ -82,21 +78,19 @@ export default function AddVendor({ authToken }) {
   };
 
   return (
-    // <div className="addvendor-page">
-      <div className="addvendor-card">
-        <h3 className="addvendor-title">Add Vendor</h3>
-        <p className="addvendor-subtitle">
-          Enter vendor details and save to system
-        </p>
+    <div className="addvendor-card">
+      <h3 className="addvendor-title">Add Vendor</h3>
+      <p className="addvendor-subtitle">
+        Enter vendor details and save to system
+      </p>
 
-        <VendorForm
-          initialValues={initialValues}
-          onSubmit={handleAdd}
-          submitLabel="Save Vendor"
-          validateOnChange={false}
-          token={token}
-        />
-      </div>
-    // </div>
+      <VendorForm
+        initialValues={initialValues}
+        onSubmit={handleAdd}
+        submitLabel="Save Vendor"
+        validateOnChange={false}
+        token={token}
+      />
+    </div>
   );
 }

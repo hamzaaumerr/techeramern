@@ -6,7 +6,7 @@ import { FiTrash2, FiEdit2 } from "react-icons/fi";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "./Purchaseinvoice.css";
-import axios from "axios";
+import api from "../../services/apiClient";
 
 const emptyRow = (id) => ({
   id,
@@ -38,9 +38,8 @@ export default function PurchaseInvoice() {
   const inputRefs = useRef({});
   const formRef = useRef(null);
 
-  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-  const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-  const API_BASE = "http://localhost:5000";
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
   const computedRows = useMemo(
     () =>
@@ -159,11 +158,9 @@ export default function PurchaseInvoice() {
     if (mergedIntoId) return false;
 
     try {
-      const url = `${API_BASE}/api/inventory/by-code/${encodeURIComponent(
-        code
-      )}`;
-
-      const res = await axios.get(url, { headers: authHeaders });
+      const res = await api.get(
+        `/inventory/by-code/${encodeURIComponent(code)}`
+      );
       const item = res.data;
 
       updateRow(row.id, {
@@ -265,9 +262,7 @@ export default function PurchaseInvoice() {
     try {
       setVendorsLoading(true);
 
-      const res = await axios.get(`${API_BASE}/api/vendors`, {
-        headers: authHeaders,
-      });
+      const res = await api.get(`/vendors`);
 
       const data = res.data;
       const list = Array.isArray(data)
@@ -342,14 +337,7 @@ export default function PurchaseInvoice() {
     };
 
     try {
-      const url = `${API_BASE}/api/purchases/invoices`;
-
-      await axios.post(url, payload, {
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders,
-        },
-      });
+      await api.post(`/purchases/invoices`, payload);
 
       toast.success("Purchase invoice saved successfully!", {
         autoClose: 1400,
@@ -412,11 +400,7 @@ export default function PurchaseInvoice() {
         </p>
       </div>
 
-      <form
-        ref={formRef}
-        onSubmit={handleSubmit}
-        onKeyDown={handleFormKeyDown}
-      >
+      <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
         <div className="pi-table-wrap">
           <table className="pi-table">
             <thead>
@@ -486,34 +470,34 @@ export default function PurchaseInvoice() {
                     />
                   </td>
 
-                  <td>
-                    <select
-                      ref={(el) => (inputRefs.current[`vendor-${row.id}`] = el)}
-                      className={`pi-input ${row.vendorError ? "error" : ""}`}
-                      value={row.vendorId}
-                      disabled={
-                        (!row.editing && (!row.locked || row.finalized)) ||
-                        vendorsLoading
-                      }
-                      onChange={(e) =>
-                        handleVendorChange(row.id, e.target.value)
-                      }
-                      onKeyDown={(e) => handleVendorKeyDown(e, row)}
-                    >
-                      <option value="">
-                        {vendorsLoading ? "Loading vendors..." : "Select vendor"}
-                      </option>
-                      {vendors.map((v) => {
-                        const id = v._id;
-                        const name = v.companyName || "Unnamed Vendor";
-                        return (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </td>
+                    <td>
+                      <select
+                        ref={(el) =>
+                          (inputRefs.current[`vendor-${row.id}`] = el)
+                        }
+                        className={`pi-input ${row.vendorError ? "error" : ""}`}
+                        value={row.vendorId}
+                        disabled={
+                          (!row.editing && (!row.locked || row.finalized)) ||
+                          vendorsLoading
+                        }
+                        onChange={(e) => handleVendorChange(row.id, e.target.value)}
+                        onKeyDown={(e) => handleVendorKeyDown(e, row)}
+                      >
+                        <option value="">
+                          {vendorsLoading ? "Loading vendors..." : "Select vendor"}
+                        </option>
+                        {vendors.map((v) => {
+                          const id = v._id;
+                          const name = v.companyName || "Unnamed Vendor";
+                          return (
+                            <option key={id} value={id}>
+                              {name}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </td>
 
                   <td>
                     <input
@@ -544,11 +528,7 @@ export default function PurchaseInvoice() {
                       </button>
                     </Tippy>
 
-                    <Tippy
-                      content="Remove row"
-                      theme="material"
-                      delay={[150, 0]}
-                    >
+                    <Tippy content="Remove row" theme="material" delay={[150, 0]}>
                       <button
                         ref={(el) =>
                           (inputRefs.current[`btn-del-${row.id}`] = el)

@@ -1,8 +1,8 @@
 import React from "react";
 import { Formik, Form, useField } from "formik";
 import * as Yup from "yup";
-import axios from "axios";
 import { toast } from "react-toastify";
+import api from "../../services/apiClient";
 import "./AddInventory.css";
 import TextInput from "../../components/Form/TextInput.jsx";
 import CurrencyInput from "../../components/Form/CurrencyInput.jsx";
@@ -12,21 +12,17 @@ import { FormActions } from "../../components/Form/FormActions.jsx";
 import FieldWrapper from "../../components/Form/FieldWrapper.jsx";
 import { currencyRegex } from "../../utils/validation.js";
 
-export const API_BASE = "http://localhost:5000";
-
-export async function checkItemCodeAvailable(code, token) {
+export async function checkItemCodeAvailable(code) {
   if (!code) return true;
+
   try {
-    const res = await axios.get(`${API_BASE}/api/inventory/check-code`, {
-      params: { code },
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await api.get(`/inventory/check-code`, { code });
     return !!res.data?.available;
   } catch (err) {
     if (err?.response?.status === 401 || err?.response?.status === 403) {
       toast.error("Not authorized to check item code. Please log in as admin.");
     }
-    return true;
+    return true; // default: do not block form
   }
 }
 
@@ -34,13 +30,17 @@ export const InventorySchema = Yup.object({
   itemCode: Yup.string()
     .required("Item code is required")
     .matches(/^\d{5}$/, "Item code must be exactly 5 digits (e.g., 00001)"),
-  name: Yup.string().trim().min(2, "Min 2 characters").max(100, "Max 100 characters").required("Name is required"),
-  category: Yup.string().trim().min(2, "Min 2 characters").max(50, "Max 50 characters").required("Category is required"),
-  wsPrice: Yup.string().required("Wholesale price is required").matches(currencyRegex, "Enter a valid amount (e.g., 10.00)"),
-  rtPrice: Yup.string().required("Retail price is required").matches(currencyRegex, "Enter a valid amount (e.g., 10.00)"),
-  costPrice: Yup.string().required("Cost price is required").matches(currencyRegex, "Enter a valid amount (e.g., 10.00)"),
-  stockQuantity: Yup.number().typeError("Enter a valid number").integer("Must be an integer").min(0, "Must be ≥ 0").required("Stock is required"),
-  description: Yup.string().trim().max(500, "Max 500 characters"),
+  name: Yup.string().trim().min(2).max(100).required("Name is required"),
+  category: Yup.string().trim().min(2).max(50).required("Category is required"),
+  wsPrice: Yup.string().required().matches(currencyRegex),
+  rtPrice: Yup.string().required().matches(currencyRegex),
+  costPrice: Yup.string().required().matches(currencyRegex),
+  stockQuantity: Yup.number()
+    .typeError("Enter a valid number")
+    .integer("Must be an integer")
+    .min(0)
+    .required("Stock is required"),
+  description: Yup.string().trim().max(500),
 }).test(
   "price-logic",
   "Retail should be ≥ wholesale and wholesale ≥ cost",
@@ -85,10 +85,8 @@ export default function InventoryForm({
           <div className="addinventory-layout">
             {/* LEFT SIDE */}
             <div className="form-left">
-              {/* Name */}
               <TextInput name="name" label="Name" />
 
-              {/* Row: itemCode, category, stock */}
               <FormRow>
                 <TextInput
                   name="itemCode"
@@ -100,38 +98,33 @@ export default function InventoryForm({
                     setFieldValue("itemCode", onlyDigits);
                   }}
                   onBlur={async (e) => {
-                    // Keep Formik blur behavior
                     const v = (e.target.value || "").trim();
                     if (!/^\d{5}$/.test(v)) return;
+
                     const available = await checkItemCodeAvailable(v, token);
-                    if (!available) setFieldError("itemCode", "Item code already exists");
+                    if (!available) {
+                      setFieldError("itemCode", "Item code already exists");
+                    }
                   }}
                 />
 
                 <TextInput name="category" label="Category" />
 
-                <TextInput
-                  name="stockQuantity"
-                  label="Stock"
-                  inputMode="numeric"
-                />
+                <TextInput name="stockQuantity" label="Stock" inputMode="numeric" />
               </FormRow>
 
-              {/* Prices */}
               <FormRow>
                 <CurrencyInput name="wsPrice" label="Wholesale" />
                 <CurrencyInput name="rtPrice" label="Retail" />
                 <CurrencyInput name="costPrice" label="Cost" />
               </FormRow>
 
-              {/* Description */}
               <TextAreaInput name="description" label="Description" />
 
-              {/* Submit */}
               <FormActions isSubmitting={isSubmitting} label={submitLabel} />
             </div>
 
-            {/* RIGHT SIDE - IMAGE */}
+            {/* RIGHT SIDE */}
             <div className="form-right">
               <div className="image-panel">
                 <ImagePicker

@@ -1,9 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
 import "./ViewVendor.css";
-
-const API_BASE = "http://localhost:5000";
+import api from "../../services/apiClient";
 
 export default function ViewVendor() {
   const { id } = useParams();
@@ -16,11 +14,7 @@ export default function ViewVendor() {
 
     (async () => {
       try {
-        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-
-        const res = await axios.get(`${API_BASE}/api/vendors/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await api.get(`/vendors/${id}`);
 
         if (!mounted) return;
         setVendor(res.data);
@@ -96,7 +90,6 @@ export default function ViewVendor() {
   /* ------------------------------ MAIN VIEW ------------------------------- */
   return (
     <div className="viewvendor-card">
-      {/* Header */}
       <h3 className="viewvendor-title">Vendor Details</h3>
       <p className="viewvendor-subtitle">Here are the full vendor details</p>
 
@@ -164,7 +157,7 @@ export default function ViewVendor() {
         </div>
       </div>
 
-      {/* E) Footer meta */}
+      {/* Footer Meta */}
       <div className="view-footer">
         <div>
           <strong>Created:</strong> {createdAt || "—"}

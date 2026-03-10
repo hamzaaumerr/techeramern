@@ -4,8 +4,8 @@ import "tippy.js/dist/tippy.css";
 import "tippy.js/themes/material.css";
 import { FiTrash2, FiEdit2 } from "react-icons/fi";
 import { toast } from "react-toastify";
-import axios from "axios";
 import "./SaleInvoice.css";
+import api from "../../services/apiClient";
 
 const emptyRow = (id) => ({
   id,
@@ -35,11 +35,6 @@ export default function SaleInvoice() {
   const nextRowId = useRef(2);
   const inputRefs = useRef({});
   const formRef = useRef(null);
-
-  const token =
-    typeof window !== "undefined" ? localStorage.getItem("token") : null;
-  const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-  const API_BASE = "http://localhost:5000";
 
   // computed totals
   const computedRows = useMemo(
@@ -155,10 +150,7 @@ export default function SaleInvoice() {
     if (merged) return false;
 
     try {
-      const url = `${API_BASE}/api/inventory/by-code/${encodeURIComponent(
-        code
-      )}`;
-      const res = await axios.get(url, { headers: authHeaders });
+      const res = await api.get(`/inventory/by-code/${encodeURIComponent(code)}`);
       const item = res.data;
 
       updateRow(row.id, {
@@ -265,14 +257,7 @@ export default function SaleInvoice() {
     };
 
     try {
-      const url = `${API_BASE}/api/sales/invoices`;
-
-      await axios.post(url, payload, {
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders,
-        },
-      });
+      await api.post(`/sales/invoices`, payload);
 
       toast.success("Purchase invoice saved successfully!", {
         autoClose: 1400,

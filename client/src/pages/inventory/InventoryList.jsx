@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiEye, FiEdit2, FiTrash2 } from "react-icons/fi";
 import "./InventoryList.css";
+import api from "../../services/apiClient";
 import usePaginatedList from "../../hooks/usePaginatedList";
 import SearchInput from "../../components/listing/SearchInput";
 import PerPageSelector from "../../components/listing/PerPageSelector";
@@ -16,7 +16,6 @@ import PaginationBar from "../../components/listing/PaginationBar";
 import { confirmToast } from "../../components/listing/confirmToast";
 import ThumbnailImage from "../../components/listing/ThumbnailImage";
 
-const API_BASE = "http://localhost:5000";
 const currency = "PKR";
 
 export default function InventoryList() {
@@ -38,7 +37,7 @@ export default function InventoryList() {
     totalPages,
     reload,
   } = usePaginatedList({
-    url: `${API_BASE}/api/inventory`,
+    url: `/inventory`,
     initialPage: 1,
     initialLimit: 10,
     initialFilters: { q: "" },
@@ -55,13 +54,11 @@ export default function InventoryList() {
       title: "Are you sure you want to delete this item?",
       onConfirm: async () => {
         try {
-          await axios.delete(`${API_BASE}/api/inventory/${id}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
+          await api.delete(`/inventory/${id}`);
           await reload();
           toast.success("Item deleted", { autoClose: 1200 });
         } catch (err) {
-          console.error(err);
+          console.error("Delete error:", err);
           toast.error(err.response?.data?.message || "Failed to delete item");
         }
       },
@@ -74,7 +71,9 @@ export default function InventoryList() {
       <div className="inventorylist-header">
         <div>
           <h3 className="inventorylist-title">Inventory List</h3>
-          <p className="inventorylist-subtitle">Search, sort, and manage your items</p>
+          <p className="inventorylist-subtitle">
+            Search, sort, and manage your items
+          </p>
         </div>
 
         <div className="inventorylist-header-actions">
@@ -102,7 +101,10 @@ export default function InventoryList() {
         <div className="inventorylist-perpage">
           <PerPageSelector
             value={limit}
-            onChange={(n) => { setLimit(n); setPage(1); }}
+            onChange={(n) => {
+              setLimit(n);
+              setPage(1);
+            }}
           />
         </div>
       </div>
@@ -132,15 +134,24 @@ export default function InventoryList() {
             items.map((item) => (
               <TRow key={item._id}>
                 <TCell align="center">
-                  <ThumbnailImage src={item?.image} alt={item?.name ? `${item.name} image` : "item image"} />
+                  <ThumbnailImage
+                    src={item?.image}
+                    alt={item?.name ? `${item.name} image` : "item image"}
+                  />
                 </TCell>
 
                 <TCell>{item.itemCode}</TCell>
                 <TCell>{item.name}</TCell>
                 <TCell>{item.category}</TCell>
-                <TCell>{item.wsPrice} {currency}</TCell>
-                <TCell>{item.rtPrice} {currency}</TCell>
-                <TCell>{item.costPrice} {currency}</TCell>
+                <TCell>
+                  {item.wsPrice} {currency}
+                </TCell>
+                <TCell>
+                  {item.rtPrice} {currency}
+                </TCell>
+                <TCell>
+                  {item.costPrice} {currency}
+                </TCell>
                 <TCell>{item.stockQuantity}</TCell>
 
                 <TCell>
@@ -157,7 +168,11 @@ export default function InventoryList() {
                       </Link>
                     </ActionButton>
 
-                    <ActionButton title="Delete" variant="danger" onClick={() => handleDelete(item._id)}>
+                    <ActionButton
+                      title="Delete"
+                      variant="danger"
+                      onClick={() => handleDelete(item._id)}
+                    >
                       <FiTrash2 size={18} />
                     </ActionButton>
                   </div>
