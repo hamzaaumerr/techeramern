@@ -5,6 +5,7 @@ import {
   getPurchaseInvoiceById,
   deletePurchaseInvoice,
 } from "../controllers/purchaseInvoiceController.js";
+
 const router = express.Router();
 
 router.post("/invoices", createPurchaseInvoice);

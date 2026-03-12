@@ -1,47 +1,72 @@
-/* ===== Card container ===== */
+/* CARD CONTAINER */
 .pi-card {
   background: #ffffff;
   border: 1px solid #e6e9ef;
   border-radius: 12px;
+  padding: 22px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
-  padding: 20px;
 }
 
-/* ⭐ SINGLE ROW HEADER (UPDATED FOR DOWNLOAD PDF BUTTON) */
-.pi-header-row {
+/* HEADER LAYOUT — LEFT: Vendor | RIGHT: Invoice Info + Button */
+.pi-header-flex {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 20px;
+  gap: 32px;
+  width: 100%;
+  margin-bottom: 24px;
 }
 
-/* LEFT SIDE INFO BLOCK */
+/* ---------------- LEFT (Vendor Info) ---------------- */
 .pi-header-left {
-  max-width: 70%;
+  display: flex;
+  flex-direction: column;
+  max-width: 50%;
+}
+
+.pi-vendor-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.pi-vendor-lines {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #374151;
+  line-height: 1.55;
+}
+
+
+/* ---------------- RIGHT (Invoice Info + PDF Button) ---------------- */
+.pi-header-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 260px;
+  gap: 10px;
+}
+
+.pi-invoice-info {
+  text-align: right;
 }
 
 .pi-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   color: #111827;
 }
 
 .pi-subtitle {
-  margin: 6px 0 0;
-  font-size: 14px;
+  margin-top: 4px;
   color: #374151;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-/* RIGHT SIDE BUTTON AREA */
-.pi-header-right {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-}
-
-/* ===== Download PDF Button ===== */
+/* PDF DOWNLOAD BUTTON */
 .pi-btn {
   padding: 8px 16px;
   background: #111827;
@@ -54,6 +79,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  transition: 0.15s ease-in-out;
 }
 
 .pi-btn:hover {
@@ -64,78 +90,67 @@
   transform: translateY(1px);
 }
 
-/* ===== Alerts ===== */
-.pi-alert {
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
-  color: #1e40af;
-  padding: 10px 14px;
-  border-radius: 8px;
-  margin-bottom: 14px;
-  font-size: 14px;
-}
-
-/* ===== Table Wrapper ===== */
+/* TABLE WRAPPER */
 .pi-table-wrap {
   overflow-x: auto;
   border: 1px solid #e6e9ef;
   border-radius: 10px;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
-/* ===== Table ===== */
+/* TABLE */
 .pi-table {
   width: 100%;
+  min-width: 900px;
   border-collapse: separate;
   border-spacing: 0;
-  min-width: 900px;
 }
 
 .pi-table thead th {
   background: #111827;
-  color: #ffffff;
+  color: #fff;
+  padding: 12px;
   font-size: 13px;
   font-weight: 700;
-  padding: 12px;
   text-align: center;
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 5;
 }
 
 .pi-table tbody td {
-  padding: 15px;
+  padding: 14px;
   border-top: 1px solid #f0f2f6;
+  background: #fff;
   font-size: 14px;
   color: #111827;
-  background: #ffffff;
 }
 
 .pi-table tbody tr:nth-child(even) td {
-  background: #fbfcfe;
-}
-
-/* ===== Utilities ===== */
-.pi-text-right {
-  text-align: right;
+  background: #fafbff;
 }
 
 .pi-text-center {
   text-align: center;
 }
 
-/* ===== Totals Panel ===== */
+.pi-text-right {
+  text-align: right;
+}
+
+/* TOTALS PANEL */
 .pi-totals {
   display: flex;
   justify-content: flex-end;
+  width: 100%;
 }
 
 .pi-totals-card {
-  width: 360px;
+  width: 350px;
+  background: #ffffff;
   border: 1px solid #e6e9ef;
   border-radius: 10px;
-  background: #ffffff;
-  padding: 14px;
+  padding: 16px;
 }
 
 .pi-total-row {
@@ -154,17 +169,7 @@
   font-size: 14px;
 }
 
-/* ===== Footer ===== */
-.pi-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-  gap: 12px;
-}
-
-/* =========================
-   PRINT STYLES
-   ========================= */
+/* PRINT STYLES */
 @media print {
   body {
     -webkit-print-color-adjust: exact;
@@ -177,24 +182,18 @@
     padding: 0 !important;
   }
 
-  /* Hide header buttons when printing */
-  .pi-btn,
-  .pi-header-right {
+  /* Hide Download Button */
+  .pi-btn {
     display: none !important;
+  }
+
+  .pi-header-right {
+    align-items: flex-start !important;
   }
 
   .pi-table {
     border-collapse: collapse !important;
     min-width: 100% !important;
-  }
-
-  .pi-table thead {
-    display: table-header-group;
-  }
-
-  .pi-table thead th {
-    background: #111827 !important;
-    color: #ffffff !important;
   }
 
   .pi-table tbody td,
@@ -203,31 +202,31 @@
     padding: 8px !important;
   }
 
-  .pi-table-wrap {
-    border: none !important;
-    border-radius: 0 !important;
+  .pi-table thead th {
+    background: #111827 !important;
+    color: white !important;
   }
 
   .pi-totals-card {
     border: 1px solid #d1d5db !important;
-    width: 320px !important;
-  }
-
-  .pi-subtitle,
-  .pi-total-row .label {
-    color: #000 !important;
+    width: 300px !important;
   }
 }
 
-/* ===== Mobile ===== */
-@media (max-width: 640px) {
-  .pi-header-row {
+/* MOBILE RESPONSIVE */
+@media (max-width: 700px) {
+  .pi-header-flex {
     flex-direction: column;
-    gap: 12px;
+    gap: 18px;
   }
 
   .pi-header-right {
     align-items: flex-start;
+    text-align: left;
+  }
+
+  .pi-invoice-info {
+    text-align: left;
   }
 
   .pi-btn {
@@ -235,7 +234,7 @@
   }
 
   .pi-totals {
-    justify-content: stretch;
+    justify-content: flex-start;
   }
 
   .pi-totals-card {

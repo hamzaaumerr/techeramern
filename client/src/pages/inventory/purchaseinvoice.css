@@ -108,7 +108,7 @@
 
 /* ===== Input error state ===== */
 .pi-input.error {
-  border-color: #dc2626; /* red-600 */
+  border-color: #dc2626;
   box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
 }
 
@@ -217,4 +217,13 @@
   justify-content: flex-end;
   margin-top: 16px;
   gap: 12px;
+}
+
+.pi-vendor-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pi-label {
+  font-weight: 600;
 }

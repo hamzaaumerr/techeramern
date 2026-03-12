@@ -38,7 +38,7 @@
 .pi-header-right {
   display: flex;
   justify-content: flex-end;
-  align-items: flex-start;
+  align-items: flex-end;
 }
 
 .pi-btn {

@@ -67,11 +67,9 @@ export default function PurchaseInvoiceList() {
     });
   };
 
-  const vendorsSummary = (inv) => {
-    const set = new Set((inv.items || []).map((it) => it.vendorName || "-"));
-    const names = [...set].filter(Boolean);
-    if (names.length <= 2) return names.join(", ") || "-";
-    return `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+  const headerVendorName = (inv) => {
+    if (inv?.vendor?.name) return inv.vendor.name;
+    return "-";
   };
 
   const itemsCount = (inv) => (inv.items ? inv.items.length : 0);
@@ -141,7 +139,7 @@ export default function PurchaseInvoiceList() {
             <TH>Subtotal</TH>
             <TH>Discount</TH>
             <TH>Grand Total</TH>
-            <TH>Vendors</TH>
+            <TH>Vendor</TH>
             <TH>Items</TH>
             <TH style={{ width: 120 }}>Actions</TH>
           </TRow>
@@ -161,7 +159,7 @@ export default function PurchaseInvoiceList() {
                 <TCell>{formatMoney(inv.subTotal, CURRENCY)}</TCell>
                 <TCell>{formatMoney(inv.discount, CURRENCY)}</TCell>
                 <TCell><strong>{formatMoney(inv.grandTotal, CURRENCY)}</strong></TCell>
-                <TCell>{vendorsSummary(inv)}</TCell>
+                <TCell>{headerVendorName(inv)}</TCell>
                 <TCell>{itemsCount(inv)}</TCell>
                 <TCell>
                   <div className="actions">

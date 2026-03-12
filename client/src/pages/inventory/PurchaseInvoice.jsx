@@ -17,10 +17,8 @@ const emptyRow = (id) => ({
   lineTotal: 0,
   locked: false,
   finalized: false,
-  vendorId: "",
   codeError: false,
   qtyError: false,
-  vendorError: false,
   editing: false,
 });
 
@@ -33,10 +31,14 @@ export default function PurchaseInvoice() {
 
   const [vendors, setVendors] = useState([]);
   const [vendorsLoading, setVendorsLoading] = useState(false);
+  const [selectedVendor, setSelectedVendor] = useState("");
+  const [selectedVendorError, setSelectedVendorError] = useState(false);
 
   const nextRowId = useRef(2);
   const inputRefs = useRef({});
   const formRef = useRef(null);
+
+  const pendingRowIdRef = useRef(null);
 
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -74,7 +76,7 @@ export default function PurchaseInvoice() {
 
   const focusItemCode = (rowId) => focusRef(`itemCode-${rowId}`);
   const focusQty = (rowId) => focusRef(`qty-${rowId}`);
-  const focusVendor = (rowId) => focusRef(`vendor-${rowId}`);
+  const focusVendorGlobal = () => focusRef(`vendor-global`);
 
   const insertEmptyRowAfter = (afterRowId) => {
     const id = nextRowId.current++;
@@ -107,7 +109,6 @@ export default function PurchaseInvoice() {
               locked: false,
               codeError: false,
               qtyError: false,
-              vendorError: false,
             }
           : r
       )
@@ -172,7 +173,6 @@ export default function PurchaseInvoice() {
         editing: false,
         codeError: false,
         qtyError: true,
-        vendorError: true,
       });
 
       return true;
@@ -219,33 +219,11 @@ export default function PurchaseInvoice() {
   const handleQtyKeyDown = (e, row) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      setTimeout(() => focusVendor(row.id), 20);
-    }
-  };
 
-  const handleVendorChange = (rowId, value) => {
-    updateRow(rowId, {
-      vendorId: value,
-      vendorError: !value,
-    });
-  };
-
-  const handleVendorKeyDown = (e, row) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-
-      const qty = Number(row.quantity) || 0;
-      if (qty <= 0) {
-        toast.error("Quantity must be greater than 0.", { autoClose: 1500 });
-        updateRow(row.id, { qtyError: true });
-        setTimeout(() => focusQty(row.id), 20);
-        return;
-      }
-
-      if (!row.vendorId) {
-        toast.error("Please select a vendor.", { autoClose: 1500 });
-        updateRow(row.id, { vendorError: true });
-        setTimeout(() => focusVendor(row.id), 20);
+      if (!selectedVendor) {
+        pendingRowIdRef.current = row.id;
+        setSelectedVendorError(true);
+        setTimeout(() => focusVendorGlobal(), 20);
         return;
       }
 
@@ -253,8 +231,36 @@ export default function PurchaseInvoice() {
     }
   };
 
+  const handleVendorGlobalChange = (value) => {
+    setSelectedVendor(value);
+    setSelectedVendorError(!value);
+  };
+
+  const handleVendorGlobalKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+
+      if (!selectedVendor) {
+        toast.error("Please select a vendor.", { autoClose: 1500 });
+        setSelectedVendorError(true);
+        return;
+      }
+
+      if (pendingRowIdRef.current) {
+        const rowId = pendingRowIdRef.current;
+        pendingRowIdRef.current = null;
+        handleAddBelow(rowId);
+      }
+    }
+  };
+
   const handleAddBelow = (rowId) => {
-    updateRow(rowId, { locked: true, finalized: true, editing: false });
+    updateRow(rowId, {
+      locked: true,
+      finalized: true,
+      editing: false,
+      qtyError: false,
+    });
     insertEmptyRowAfter(rowId);
   };
 
@@ -295,19 +301,21 @@ export default function PurchaseInvoice() {
       setTimeout(() => focusItemCode(codeErr.id), 20);
       return;
     }
+
     const qtyErr = rows.find((r) => r.locked && Number(r.quantity) <= 0);
     if (qtyErr) {
       toast.error("Quantity must be greater than 0.", { autoClose: 1500 });
       setTimeout(() => focusQty(qtyErr.id), 20);
       return;
     }
-    const vendorErr = rows.find(
-      (r) => r.locked && Number(r.quantity) > 0 && !r.vendorId
-    );
-    if (vendorErr) {
-      toast.error("Please select a vendor for each item.", { autoClose: 1500 });
-      updateRow(vendorErr.id, { vendorError: true });
-      setTimeout(() => focusVendor(vendorErr.id), 20);
+
+    const hasAnyItem = rows.some((r) => r.locked && Number(r.quantity) > 0);
+    if (hasAnyItem && !selectedVendor) {
+      toast.error("Please select a vendor for this invoice.", {
+        autoClose: 1500,
+      });
+      setSelectedVendorError(true);
+      setTimeout(() => focusVendorGlobal(), 20);
       return;
     }
 
@@ -319,7 +327,6 @@ export default function PurchaseInvoice() {
         costPrice: Number(r.costPrice),
         quantity: Number(r.quantity),
         lineTotal: Number(r.lineTotal),
-        vendorId: r.vendorId || null,
       }));
 
     if (items.length === 0) {
@@ -329,11 +336,20 @@ export default function PurchaseInvoice() {
       return;
     }
 
+    const v = vendors.find((vv) => vv._id === selectedVendor);
+    const vendorSnapshot = {
+      name: v?.companyName || "Unnamed Vendor",
+      phone: v?.phone || "",
+      email: v?.email || "",
+    };
+
     const payload = {
       items,
       subTotal,
       discount: cleanedDiscount,
       grandTotal,
+      vendorId: selectedVendor || null,
+      vendor: vendorSnapshot,
     };
 
     try {
@@ -346,6 +362,9 @@ export default function PurchaseInvoice() {
       setRows([emptyRow(1)]);
       nextRowId.current = 2;
       setDiscount(0);
+      setSelectedVendor("");
+      setSelectedVendorError(false);
+      pendingRowIdRef.current = null;
       setTimeout(() => focusItemCode(1), 30);
     } catch (err) {
       toast.error(err.response?.data?.message || "Error saving invoice.", {
@@ -396,8 +415,42 @@ export default function PurchaseInvoice() {
       <div className="pi-header">
         <h2 className="pi-title">Purchase Invoice</h2>
         <p className="pi-subtitle">
-          Add items by code, choose vendor per item, and save invoice.
+          Add items by code, choose a vendor for the invoice, and save.
         </p>
+      </div>
+
+      {/* ✅ Global Vendor Bar */}
+      <div className="pi-vendor-bar" style={{ marginBottom: 12 }}>
+        <label htmlFor="vendor-global" className="pi-label" style={{ marginRight: 8 }}>
+          Vendor
+        </label>
+        <select
+          id="vendor-global"
+          ref={(el) => (inputRefs.current[`vendor-global`] = el)}
+          className={`pi-input ${selectedVendorError ? "error" : ""}`}
+          value={selectedVendor}
+          disabled={vendorsLoading}
+          onChange={(e) => handleVendorGlobalChange(e.target.value)}
+          onKeyDown={handleVendorGlobalKeyDown}
+          aria-invalid={selectedVendorError ? "true" : "false"}
+          aria-describedby="vendor-help"
+        >
+          <option value="">
+            {vendorsLoading ? "Loading vendors..." : "Select vendor"}
+          </option>
+          {vendors.map((v) => {
+            const id = v._id;
+            const name = v.companyName || "Unnamed Vendor";
+            return (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            );
+          })}
+        </select>
+        <small id="vendor-help" className="pi-muted" style={{ marginLeft: 8 }}>
+          Press <kbd>Enter</kbd> to confirm when prompted from a row.
+        </small>
       </div>
 
       <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
@@ -410,7 +463,6 @@ export default function PurchaseInvoice() {
                 <th>Name</th>
                 <th className="pi-text-right">Cost Price</th>
                 <th className="pi-text-right">Quantity</th>
-                <th>Vendor</th>
                 <th className="pi-text-right">Total</th>
                 <th className="pi-text-center">Actions</th>
               </tr>
@@ -469,35 +521,6 @@ export default function PurchaseInvoice() {
                       onKeyDown={(e) => handleQtyKeyDown(e, row)}
                     />
                   </td>
-
-                    <td>
-                      <select
-                        ref={(el) =>
-                          (inputRefs.current[`vendor-${row.id}`] = el)
-                        }
-                        className={`pi-input ${row.vendorError ? "error" : ""}`}
-                        value={row.vendorId}
-                        disabled={
-                          (!row.editing && (!row.locked || row.finalized)) ||
-                          vendorsLoading
-                        }
-                        onChange={(e) => handleVendorChange(row.id, e.target.value)}
-                        onKeyDown={(e) => handleVendorKeyDown(e, row)}
-                      >
-                        <option value="">
-                          {vendorsLoading ? "Loading vendors..." : "Select vendor"}
-                        </option>
-                        {vendors.map((v) => {
-                          const id = v._id;
-                          const name = v.companyName || "Unnamed Vendor";
-                          return (
-                            <option key={id} value={id}>
-                              {name}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </td>
 
                   <td>
                     <input
@@ -599,6 +622,9 @@ export default function PurchaseInvoice() {
               setRows([emptyRow(1)]);
               nextRowId.current = 2;
               setDiscount(0);
+              setSelectedVendor("");
+              setSelectedVendorError(false);
+              pendingRowIdRef.current = null;
               setTimeout(() => focusItemCode(1), 30);
             }}
           >
