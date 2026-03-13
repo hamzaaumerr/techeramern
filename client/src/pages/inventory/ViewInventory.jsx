@@ -56,6 +56,16 @@ export default function ViewInventory() {
     };
   }, [id]);
 
+  // ✅ Vendor name only (works for populated object or plain id)
+  const vendorName = useMemo(() => {
+    if (!item || !item.vendorId) return "—";
+    if (typeof item.vendorId === "object" && item.vendorId !== null) {
+      return item.vendorId.companyName || "Unnamed Vendor";
+    }
+    // Only an ID string without populate
+    return "Vendor (ID only)";
+  }, [item]);
+
   const createdAt = useMemo(
     () => (item?.createdAt ? new Date(item.createdAt).toLocaleString() : ""),
     [item]
@@ -121,12 +131,17 @@ export default function ViewInventory() {
             </div>
 
             <div>
-              <div className="view-label">Item Code</div>
-              <div className="view-value">{item.itemCode}</div>
+              <div className="view-label">Vendor</div>
+              <div className="view-value">{vendorName}</div>
             </div>
           </div>
 
           <div className="view-grid" style={{ marginTop: 8 }}>
+            <div>
+              <div className="view-label">Item Code</div>
+              <div className="view-value">{item.itemCode}</div>
+            </div>
+
             <div>
               <div className="view-label">Category</div>
               <div className="view-value">{item.category}</div>
@@ -136,14 +151,14 @@ export default function ViewInventory() {
               <div className="view-label">Stock Quantity</div>
               <div className="view-value">{item.stockQuantity}</div>
             </div>
+          </div>
 
+          <div className="view-grid" style={{ marginTop: 8 }}>
             <div>
               <div className="view-label">Wholesale (WS)</div>
               <div className="view-value">{formatMoney(item.wsPrice)}</div>
             </div>
-          </div>
 
-          <div className="view-grid" style={{ marginTop: 8 }}>
             <div>
               <div className="view-label">Retail (RT)</div>
               <div className="view-value">{formatMoney(item.rtPrice)}</div>
@@ -152,13 +167,6 @@ export default function ViewInventory() {
             <div>
               <div className="view-label">Cost</div>
               <div className="view-value">{formatMoney(item.costPrice)}</div>
-            </div>
-
-            <div>
-              <div className="view-label">Created/Updated By</div>
-              <div className="view-value">
-                {item.updatedBy || item.createdBy || "—"}
-              </div>
             </div>
           </div>
 

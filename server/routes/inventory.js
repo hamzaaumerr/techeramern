@@ -1,17 +1,17 @@
 import express from "express";
 import multer from "multer";
 import path from "path";
+import mongoose from "mongoose";
 import InventoryItem from "../models/Item.js";
+import Vendor from "../models/Vendor.js";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 import { supabase } from "../config/supabaseClient.js";
 
 const router = express.Router();
 router.use(protect, authorizeRoles("admin"));
 
-// ===== Supabase / Multer setup =====
 const BUCKET = process.env.SUPABASE_BUCKET || "inventory-images";
 
-// In-memory storage; we will push the buffer to Supabase
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
@@ -23,7 +23,6 @@ const upload = multer({
   },
 });
 
-// Basic safe slug (avoid extra deps)
 function safeSlug(str = "") {
   return String(str)
     .toLowerCase()
@@ -41,13 +40,10 @@ function buildImagePath(itemCode, name, originalname) {
 }
 
 async function uploadToSupabase(file, storagePath) {
-  const { error } = await supabase
-    .storage
-    .from(BUCKET)
-    .upload(storagePath, file.buffer, {
-      contentType: file.mimetype,
-      upsert: true,
-    });
+  const { error } = await supabase.storage.from(BUCKET).upload(storagePath, file.buffer, {
+    contentType: file.mimetype,
+    upsert: true,
+  });
 
   if (error) {
     throw new Error(`Supabase upload failed: ${error.message}`);
@@ -61,7 +57,6 @@ async function removeFromSupabase(storagePath) {
   if (!storagePath) return;
   const { error } = await supabase.storage.from(BUCKET).remove([storagePath]);
   if (error) {
-    // Non-fatal: log only
     console.warn("Supabase remove warning:", error.message);
   }
 }
@@ -73,7 +68,9 @@ router.get("/by-code/:itemCode", async (req, res) => {
     if (!code) return res.status(400).json({ message: "Missing itemCode" });
 
     const item = await InventoryItem.findOne({ itemCode: code })
-      .select("itemCode name category wsPrice rtPrice costPrice stockQuantity image")
+      .select(
+        "itemCode name category wsPrice rtPrice costPrice stockQuantity image vendorId"
+      )
       .lean();
 
     if (!item) return res.status(404).json({ message: "Item not found" });
@@ -104,7 +101,6 @@ router.get("/", async (req, res) => {
     const filter = {};
 
     if (q) {
-      // name / code / category fuzzy match
       const rx = new RegExp(q.trim(), "i");
       filter.$or = [{ name: rx }, { itemCode: rx }, { category: rx }];
     }
@@ -115,7 +111,7 @@ router.get("/", async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(Number(limit))
-        .lean(),
+        .select("itemCode name category wsPrice rtPrice costPrice stockQuantity image vendorId createdAt"),
       InventoryItem.countDocuments(filter),
     ]);
 
@@ -129,7 +125,14 @@ router.get("/", async (req, res) => {
 // --- VIEW one ---
 router.get("/:id", async (req, res) => {
   try {
-    const doc = await InventoryItem.findById(req.params.id).lean();
+    const doc = await InventoryItem.findById(req.params.id)
+      .populate({
+        path: "vendorId",
+        select: "companyName",
+        options: { lean: true },
+      })
+      .lean();
+
     if (!doc) return res.status(404).json({ message: "Not found" });
     res.json(doc);
   } catch (err) {
@@ -137,6 +140,49 @@ router.get("/:id", async (req, res) => {
     res.status(500).json({ message: "Failed to fetch item" });
   }
 });
+
+async function requireVendorId(vendorId) {
+  const id = String(vendorId || "").trim();
+  if (!id) {
+    const error = new Error("vendorId is required");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const error = new Error("Invalid vendorId");
+    error.statusCode = 400;
+    throw error;
+  }
+  const exists = await Vendor.findById(id).select("_id").lean();
+  if (!exists) {
+    const error = new Error("Vendor not found");
+    error.statusCode = 404;
+    throw error;
+  }
+  return id;
+}
+
+async function optionalVendorId(vendorId) {
+  if (vendorId === undefined) return undefined;
+  const id = String(vendorId).trim();
+  if (!id) {
+    const error = new Error("vendorId cannot be empty");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const error = new Error("Invalid vendorId");
+    error.statusCode = 400;
+    throw error;
+  }
+  const exists = await Vendor.findById(id).select("_id").lean();
+  if (!exists) {
+    const error = new Error("Vendor not found");
+    error.statusCode = 404;
+    throw error;
+  }
+  return id;
+}
 
 // --- CREATE (multipart/form-data with optional image) ---
 router.post("/", upload.single("imageFile"), async (req, res) => {
@@ -150,6 +196,7 @@ router.post("/", upload.single("imageFile"), async (req, res) => {
       costPrice,
       stockQuantity,
       description,
+      vendorId,
     } = req.body;
 
     const code = String(itemCode || "").trim();
@@ -161,9 +208,16 @@ router.post("/", upload.single("imageFile"), async (req, res) => {
     const ws = Number(wsPrice);
     const rt = Number(rtPrice);
     const cost = Number(costPrice);
-
     if (!(rt >= ws && ws >= cost)) {
       return res.status(400).json({ message: "Price rule: retail ≥ wholesale ≥ cost" });
+    }
+
+    let effectiveVendorId;
+    try {
+      effectiveVendorId = await requireVendorId(vendorId);
+    } catch (ve) {
+      const status = ve.statusCode || 400;
+      return res.status(status).json({ message: ve.message });
     }
 
     const by = req.user?.email || req.user?.name || req.user?.id || "admin";
@@ -190,6 +244,7 @@ router.post("/", upload.single("imageFile"), async (req, res) => {
       imagePath,
       createdBy: by,
       updatedBy: by,
+      vendorId: effectiveVendorId,
     });
 
     return res.status(201).json(doc);
@@ -211,9 +266,9 @@ router.patch("/:id", upload.single("imageFile"), async (req, res) => {
       "costPrice",
       "stockQuantity",
       "description",
+      "vendorId",
     ];
 
-    // Load current doc first (needed for price rule + image replacement)
     const current = await InventoryItem.findById(req.params.id);
     if (!current) return res.status(404).json({ message: "Not found" });
 
@@ -222,7 +277,6 @@ router.patch("/:id", upload.single("imageFile"), async (req, res) => {
       if (key in req.body) update[key] = req.body[key];
     }
 
-    // If itemCode is changing, enforce uniqueness
     if (update.itemCode) {
       const newCode = String(update.itemCode || "").trim();
       const exists = await InventoryItem.findOne({
@@ -233,7 +287,15 @@ router.patch("/:id", upload.single("imageFile"), async (req, res) => {
       update.itemCode = newCode;
     }
 
-    // Normalize numbers for price rule and stock
+    if ("vendorId" in update) {
+      try {
+        update.vendorId = await optionalVendorId(update.vendorId);
+      } catch (ve) {
+        const status = ve.statusCode || 400;
+        return res.status(status).json({ message: ve.message });
+      }
+    }
+
     const ws = Number(update.wsPrice ?? current.wsPrice);
     const rt = Number(update.rtPrice ?? current.rtPrice);
     const cost = Number(update.costPrice ?? current.costPrice);
@@ -245,7 +307,6 @@ router.patch("/:id", upload.single("imageFile"), async (req, res) => {
     if ("costPrice" in update) update.costPrice = Number(update.costPrice);
     if ("stockQuantity" in update) update.stockQuantity = Number(update.stockQuantity);
 
-    // Handle optional new image
     if (req.file) {
       const effectiveCode = update.itemCode || current.itemCode;
       const effectiveName = update.name || current.name;
@@ -255,7 +316,6 @@ router.patch("/:id", upload.single("imageFile"), async (req, res) => {
       update.image = uploaded.publicUrl;
       update.imagePath = uploaded.storagePath;
 
-      // Remove the old image (non-fatal if it fails)
       if (current.imagePath && current.imagePath !== update.imagePath) {
         await removeFromSupabase(current.imagePath);
       }
@@ -289,17 +349,24 @@ router.put("/:id", upload.single("imageFile"), async (req, res) => {
       costPrice,
       stockQuantity,
       description,
+      vendorId,
     } = req.body;
 
     if (!itemCode || !name || !category) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // Load current doc (for image replacement & price rule context)
+    let effectiveVendorId;
+    try {
+      effectiveVendorId = await requireVendorId(vendorId);
+    } catch (ve) {
+      const status = ve.statusCode || 400;
+      return res.status(status).json({ message: ve.message });
+    }
+
     const current = await InventoryItem.findById(req.params.id);
     if (!current) return res.status(404).json({ message: "Not found" });
 
-    // Enforce unique itemCode when changing
     const newCode = String(itemCode || "").trim();
     const exists = await InventoryItem.findOne({
       itemCode: newCode,
@@ -324,17 +391,15 @@ router.put("/:id", upload.single("imageFile"), async (req, res) => {
       stockQuantity: Number(stockQuantity ?? 0),
       description: String(description || "").trim(),
       updatedBy: req.user?.email || req.user?.name || req.user?.id || "admin",
+      vendorId: effectiveVendorId,
     };
 
-    // Handle optional new image
     if (req.file) {
       const storagePath = buildImagePath(newCode, name, req.file.originalname);
-
       const uploaded = await uploadToSupabase(req.file, storagePath);
       update.image = uploaded.publicUrl;
       update.imagePath = uploaded.storagePath;
 
-      // Remove the old image (non-fatal if it fails)
       if (current.imagePath && current.imagePath !== update.imagePath) {
         await removeFromSupabase(current.imagePath);
       }

@@ -14,6 +14,12 @@ const inventorySchema = new mongoose.Schema(
     imagePath: { type: String, trim: true, default: null },
     createdBy: { type: String, required: true },
     updatedBy: { type: String, required: true },
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Vendor",
+      required: true,
+      index: true,
+    },
   },
   { timestamps: true }
 );

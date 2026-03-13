@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import InventoryForm, {
-  checkItemCodeAvailable,
-} from "./InventoryForm";
+import InventoryForm, { checkItemCodeAvailable } from "./InventoryForm";
 import api from "../../services/apiClient";
 import "./AddInventory.css";
 
@@ -18,14 +16,12 @@ export default function EditInventory({ authToken }) {
   const [loading, setLoading] = useState(true);
   const [serverItem, setServerItem] = useState(null);
 
-  // Fetch existing item using API client
   useEffect(() => {
     let mounted = true;
 
     (async () => {
       try {
         const res = await api.get(`/inventory/${id}`);
-
         if (!mounted) return;
         setServerItem(res.data);
       } catch (e) {
@@ -41,7 +37,14 @@ export default function EditInventory({ authToken }) {
     };
   }, [id]);
 
-  // Map API → Form initial values
+  const extractVendorId = (doc) => {
+    if (!doc || doc.vendorId == null) return "";
+    if (typeof doc.vendorId === "object" && doc.vendorId !== null) {
+      return doc.vendorId._id || "";
+    }
+    return String(doc.vendorId || "");
+  };
+
   const initialValues = useMemo(() => {
     if (!serverItem) {
       return {
@@ -54,6 +57,7 @@ export default function EditInventory({ authToken }) {
         stockQuantity: "",
         description: "",
         imageFile: null,
+        vendorId: "",
       };
     }
 
@@ -67,13 +71,11 @@ export default function EditInventory({ authToken }) {
       stockQuantity: String(serverItem.stockQuantity ?? ""),
       description: serverItem.description ?? "",
       imageFile: null,
+      vendorId: extractVendorId(serverItem),
     };
   }, [serverItem]);
 
-  const handleUpdate = async (
-    values,
-    { setSubmitting, setFieldError }
-  ) => {
+  const handleUpdate = async (values, { setSubmitting, setFieldError }) => {
     try {
       if (!token) {
         toast.error("Not authorized. Please log in.");
@@ -81,9 +83,8 @@ export default function EditInventory({ authToken }) {
         return;
       }
 
-      // Check if itemCode changed → run duplicate check
       const originalCode = serverItem?.itemCode || "";
-      const newCode = values.itemCode.trim();
+      const newCode = (values.itemCode || "").trim();
 
       if (newCode !== originalCode) {
         const available = await checkItemCodeAvailable(newCode, token);
@@ -106,13 +107,20 @@ export default function EditInventory({ authToken }) {
 
       if (values.description?.trim()) {
         formData.append("description", values.description.trim());
+      } else {
+        formData.append("description", "");
+      }
+
+      if (values.vendorId) {
+        formData.append("vendorId", values.vendorId);
+      } else {
+        formData.append("vendorId", "");
       }
 
       if (values.imageFile instanceof File) {
         formData.append("imageFile", values.imageFile);
       }
 
-      // Use API class for update
       await api.put(`/inventory/${id}`, formData);
 
       toast.success("Inventory updated successfully");

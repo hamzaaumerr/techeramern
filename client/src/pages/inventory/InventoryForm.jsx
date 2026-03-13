@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Formik, Form, useField } from "formik";
 import * as Yup from "yup";
 import { toast } from "react-toastify";
@@ -22,7 +22,7 @@ export async function checkItemCodeAvailable(code) {
     if (err?.response?.status === 401 || err?.response?.status === 403) {
       toast.error("Not authorized to check item code. Please log in as admin.");
     }
-    return true; // default: do not block form
+    return true;
   }
 }
 
@@ -41,6 +41,7 @@ export const InventorySchema = Yup.object({
     .min(0)
     .required("Stock is required"),
   description: Yup.string().trim().max(500),
+  vendorId: Yup.string().required("Vendor is required"),
 }).test(
   "price-logic",
   "Retail should be ≥ wholesale and wholesale ≥ cost",
@@ -62,6 +63,23 @@ function TextAreaInput({ name, label, ...props }) {
   );
 }
 
+function SelectField({ name, label, children, ...props }) {
+  const [field, meta] = useField(name);
+  const hasError = meta.touched && meta.error;
+  return (
+    <FieldWrapper name={name} label={label}>
+      <select
+        id={name}
+        className={`input ${hasError ? "error" : ""}`}
+        {...field}
+        {...props}
+      >
+        {children}
+      </select>
+    </FieldWrapper>
+  );
+}
+
 export default function InventoryForm({
   initialValues,
   onSubmit,
@@ -71,6 +89,36 @@ export default function InventoryForm({
   token,
   existingImage = null,
 }) {
+  const [vendors, setVendors] = useState([]);
+  const [vendorsLoading, setVendorsLoading] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadVendors = async () => {
+      try {
+        setVendorsLoading(true);
+        const res = await api.get(`/vendors`);
+        const data = res.data;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.items)
+          ? data.items
+          : [];
+        if (mounted) setVendors(list);
+      } catch (e) {
+        toast.error(
+          e.response?.data?.message || "Network error while loading vendors."
+        );
+      } finally {
+        if (mounted) setVendorsLoading(false);
+      }
+    };
+    loadVendors();
+    return () => {
+      mounted = false;
+    };
+  }, [token]);
+
   return (
     <Formik
       initialValues={initialValues}
@@ -85,7 +133,23 @@ export default function InventoryForm({
           <div className="addinventory-layout">
             {/* LEFT SIDE */}
             <div className="form-left">
-              <TextInput name="name" label="Name" />
+              <FormRow cols="two">
+                <TextInput name="name" label="Name" />
+                <SelectField name="vendorId" label="Vendor">
+                  <option value="">
+                    {vendorsLoading ? "Loading vendors..." : "Select vendor"}
+                  </option>
+                  {vendors.map((v) => {
+                    const id = v._id;
+                    const name = v.companyName || "Unnamed Vendor";
+                    return (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    );
+                  })}
+                </SelectField>
+              </FormRow>
 
               <FormRow>
                 <TextInput

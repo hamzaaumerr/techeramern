@@ -19,6 +19,7 @@ export default function AddInventory({ authToken }) {
     stockQuantity: "",
     description: "",
     imageFile: null,
+    vendorId: "",
   };
 
   const handleAdd = async (
@@ -32,7 +33,6 @@ export default function AddInventory({ authToken }) {
         return;
       }
 
-      // Validate unique itemCode
       const code = (values.itemCode || "").trim();
       const available = await checkItemCodeAvailable(code, token);
       if (!available) {
@@ -58,7 +58,10 @@ export default function AddInventory({ authToken }) {
         formData.append("imageFile", values.imageFile);
       }
 
-      // Send request using new API client
+      if (values.vendorId) {
+        formData.append("vendorId", values.vendorId);
+      }
+
       await api.post(`/inventory`, formData);
 
       toast.success("Inventory item added successfully");
