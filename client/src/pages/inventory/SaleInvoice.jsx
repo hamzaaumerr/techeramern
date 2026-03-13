@@ -11,6 +11,7 @@ const emptyRow = (id) => ({
   id,
   itemCode: "",
   name: "",
+  category: "",
   salePrice: 0,
   quantity: 0,
   lineTotal: 0,
@@ -155,6 +156,7 @@ export default function SaleInvoice() {
 
       updateRow(row.id, {
         name: item.name,
+        category: item.category || "",
         salePrice: Number(item.rtPrice) || 0,
         quantity: 0,
         locked: true,
@@ -235,6 +237,7 @@ export default function SaleInvoice() {
       .map((r) => ({
         itemCode: r.itemCode.trim(),
         name: r.name,
+        category: r.category || "",
         salePrice: Number(r.salePrice),
         quantity: Number(r.quantity),
         lineTotal: Number(r.lineTotal),

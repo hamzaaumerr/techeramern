@@ -72,6 +72,7 @@ export default function PurchaseInvoiceView() {
     pdf.text("#", 40, y);
     pdf.text("Item Code", 70, y);
     pdf.text("Name", 150, y);
+    pdf.text("Category", 270, y);
     pdf.text("Cost", 350, y);
     pdf.text("Qty", 430, y);
     pdf.text("Total", 480, y);
@@ -86,6 +87,7 @@ export default function PurchaseInvoiceView() {
       pdf.text(String(idx + 1), 40, y);
       pdf.text(String(it.itemCode || "-"), 70, y);
       pdf.text(String(it.name || "-"), 150, y);
+      pdf.text(String(it.category || "-"), 270, y);
       pdf.text(money(it.costPrice), 350, y);
       pdf.text(String(it.quantity), 430, y);
       pdf.text(money(it.lineTotal), 480, y);
@@ -176,6 +178,7 @@ export default function PurchaseInvoiceView() {
               <th>#</th>
               <th>Item Code</th>
               <th>Name</th>
+              <th>Category</th>
               <th>Cost</th>
               <th>Qty</th>
               <th>Total</th>
@@ -188,6 +191,7 @@ export default function PurchaseInvoiceView() {
                 <td className="pi-text-center">{idx + 1}</td>
                 <td className="pi-text-center">{it.itemCode}</td>
                 <td className="pi-text-center">{it.name}</td>
+                <td className="pi-text-center">{it.category || "-"}</td>
                 <td className="pi-text-center">{money(it.costPrice)}</td>
                 <td className="pi-text-center">{it.quantity}</td>
                 <td className="pi-text-center">{money(it.lineTotal)}</td>
@@ -216,7 +220,6 @@ export default function PurchaseInvoiceView() {
           </div>
         </div>
       </div>
-
     </div>
   );
 }

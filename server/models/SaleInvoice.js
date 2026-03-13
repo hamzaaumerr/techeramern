@@ -6,6 +6,7 @@ const SaleItemSchema = new mongoose.Schema(
   {
     itemCode: { type: String, required: true, match: [/^\d{5}$/], trim: true },
     name: { type: String, required: true, trim: true },
+    category: { type: String, required: false, trim: true },
     salePrice: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1 },
     lineTotal: { type: Number, required: true },

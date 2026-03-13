@@ -30,6 +30,7 @@ export async function createPurchaseInvoice(req, res) {
     const normalized = items.map((it) => ({
       itemCode: String(it.itemCode || "").trim(),
       name: String(it.name || "").trim(),
+      category: String(it.category || ""),
       costPrice: Number(it.costPrice || 0),
       quantity: Number(it.quantity || 0),
     }));
@@ -41,6 +42,11 @@ export async function createPurchaseInvoice(req, res) {
       }
       if (!it.name) {
         return res.status(400).json({ message: `Missing name for ${it.itemCode}` });
+      }
+      if (!it.category) {
+        return res.status(400).json({
+          message: `Missing category for ${it.itemCode}`,
+        });
       }
       if (it.costPrice < 0) {
         return res.status(400).json({ message: `Negative cost for ${it.itemCode}` });
