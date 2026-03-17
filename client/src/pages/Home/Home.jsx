@@ -1,5 +1,6 @@
 import "./Home.css";
 import React from "react";
+import { Link } from "react-router-dom";
 import {
   Chart as ChartJS,
   ArcElement,
@@ -436,6 +437,16 @@ export default function Home() {
           </div>
           <div className="muted">Range: {range.toUpperCase()}</div>
           {loading && <div className="loading">Loading...</div>}
+          {/* Inside the info-card section, below the totals */}
+          <div style={{ marginTop: 8 }}>
+            <Link
+              to={`/inventory/inventory-list?lowStock=5`}
+              className="link-button"
+              title="Show items with stock quantity less than 5"
+            >
+              View low stock (&lt;5)
+            </Link>
+          </div>
         </section>
 
         {/* Top-right: BAR */}

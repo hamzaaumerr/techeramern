@@ -122,6 +122,47 @@ router.get("/", async (req, res) => {
   }
 });
 
+// --- LOW STOCK LIST with search & pagination ---
+router.get("/low-stock", async (req, res) => {
+  try {
+    const threshold = Math.max(0, Number(req.query.threshold) || 5);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+    const q = String(req.query.q || "").trim();
+
+    const filter = { stockQuantity: { $lt: threshold } };
+
+    if (q) {
+      const rx = new RegExp(q, "i");
+      filter.$or = [{ name: rx }, { itemCode: rx }, { category: rx }];
+    }
+
+    const [items, total] = await Promise.all([
+      InventoryItem.find(filter)
+        .sort({ stockQuantity: 1, itemCode: 1 })
+        .skip(skip)
+        .limit(Number(limit))
+        .select(
+          "itemCode name category wsPrice rtPrice costPrice stockQuantity image vendorId createdAt"
+        )
+        .lean(),
+      InventoryItem.countDocuments(filter),
+    ]);
+
+    return res.json({
+      items,
+      total,
+      page: Number(page),
+      limit: Number(limit),
+      pages: Math.ceil(total / limit),
+    });
+  } catch (err) {
+    console.error("low-stock error:", err);
+    return res.status(500).json({ message: "Server error fetching low-stock items" });
+  }
+});
+
 // --- VIEW one ---
 router.get("/:id", async (req, res) => {
   try {
