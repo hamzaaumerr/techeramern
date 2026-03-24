@@ -29,6 +29,7 @@ const SaleInvoiceSchema = new mongoose.Schema(
 );
 
 const APP_NAME = process.env.APP_NAME || "App";
+const EMAIL_TRIGGER_ENABLED = String(process.env.EMAIL_TRIGGER_ENABLED || "true").toLowerCase() === "true";
 
 function resolveRecipient() {
   return (
@@ -41,6 +42,13 @@ function resolveRecipient() {
 }
 
 async function emailSaleInvoice(doc) {
+    if (!EMAIL_TRIGGER_ENABLED) {
+    console.log(
+      `[Email Trigger Disabled] Skipping email for Sale Invoice #${doc.invoiceNo}`
+    );
+    return;
+  }
+
   if (doc.emailedAt) return;
 
   const to = resolveRecipient();

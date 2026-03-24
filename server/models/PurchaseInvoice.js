@@ -36,8 +36,16 @@ const PurchaseInvoiceSchema = new mongoose.Schema(
 
 const APP_NAME = process.env.APP_NAME || "App";
 const INVOICE_EMAIL_TO = process.env.INVOICE_EMAIL_TO || process.env.SMTP_TO || process.env.SMTP_USER;
+const EMAIL_TRIGGER_ENABLED = String(process.env.EMAIL_TRIGGER_ENABLED || "true").toLowerCase() === "true";
 
 async function emailInvoiceWithPdf(doc) {
+  if (!EMAIL_TRIGGER_ENABLED) {
+    console.log(
+      `[Email Trigger Disabled] Skipping email for Purchase Invoice #${doc.invoiceNo}`
+    );
+    return;
+  }
+
   if (doc.emailedAt) return;
 
   const pdfBuffer = await buildPurchaseInvoicePdf(doc);
@@ -46,12 +54,12 @@ async function emailInvoiceWithPdf(doc) {
   const subject = `Purchase Invoice #${doc.invoiceNo}`;
   const text = `Hi,
 
-Please find attached the Purchase Invoice #${doc.invoiceNo}.
-Vendor: ${doc.vendor?.name || "N/A"}
-Grand Total: ${Number(doc.grandTotal || 0).toFixed(2)} PKR
+  Please find attached the Purchase Invoice #${doc.invoiceNo}.
+  Vendor: ${doc.vendor?.name || "N/A"}
+  Grand Total: ${Number(doc.grandTotal || 0).toFixed(2)} PKR
 
-Thanks,
-${APP_NAME}`;
+  Thanks,
+  ${APP_NAME}`;
 
   await transporter.sendMail({
     from,
@@ -100,4 +108,5 @@ PurchaseInvoiceSchema.post("insertMany", async function (docs) {
   }
 });
 
+export { emailInvoiceWithPdf };
 export default mongoose.model("PurchaseInvoice", PurchaseInvoiceSchema);

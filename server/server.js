@@ -9,6 +9,7 @@ import userRoutes from "./routes/users.js";
 import connectDB from "./config/db.js";
 import purchaseInvoiceRoutes from "./routes/purchaseInvoiceRoutes.js";
 import saleInvoiceRoutes from "./routes/saleInvoiceRoutes.js";
+import { startPurchaseInvoiceCron } from "./jobs/purchaseInvoiceCron.js";
 
 const app = express();
 
@@ -18,6 +19,7 @@ app.use(express.json());
 
 // Database connection
 connectDB();
+startPurchaseInvoiceCron();
 
 app.use("/api/auth", authRoutes);
 app.use("/api/inventory", inventoryRoutes);
