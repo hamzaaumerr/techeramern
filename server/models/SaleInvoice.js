@@ -29,50 +29,32 @@ const SaleInvoiceSchema = new mongoose.Schema(
 );
 
 const APP_NAME = process.env.APP_NAME || "App";
+const INVOICE_EMAIL_TO = process.env.INVOICE_EMAIL_TO;
 const EMAIL_TRIGGER_ENABLED = String(process.env.EMAIL_TRIGGER_ENABLED || "true").toLowerCase() === "true";
 
-function resolveRecipient() {
-  return (
-    process.env.SALES_INVOICE_TO || 
-    process.env.INVOICE_EMAIL_TO || 
-    process.env.SMTP_TO || 
-    process.env.SMTP_USER || 
-    ""
-  ).trim();
-}
-
-async function emailSaleInvoice(doc) {
+export async function emailSaleInvoice(doc) {
     if (!EMAIL_TRIGGER_ENABLED) {
-    console.log(
-      `[Email Trigger Disabled] Skipping email for Sale Invoice #${doc.invoiceNo}`
-    );
+    console.log(`[Email Trigger Disabled] Skipping email for Sale Invoice #${doc.invoiceNo}`);
     return;
   }
 
   if (doc.emailedAt) return;
 
-  const to = resolveRecipient();
-  if (!to) {
-    console.warn("[SaleInvoice] No email recipient configured! Skipping send.");
-    return;
-  }
-
   const pdfBuffer = await buildSaleInvoicePdf(doc);
 
-  const from = `"${APP_NAME} Sales" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`;
-
+  const from = `"${APP_NAME} Sales" <${process.env.SMTP_FROM}>`;
   const subject = `Sale Invoice #${doc.invoiceNo}`;
   const text = `Hello,
 
-Please find attached the Sale Invoice #${doc.invoiceNo}.
-Grand Total: ${Number(doc.grandTotal).toFixed(2)} PKR
+  Please find attached the Sale Invoice #${doc.invoiceNo}.
+  Grand Total: ${Number(doc.grandTotal).toFixed(2)} PKR
 
-Thank you,
-${APP_NAME}`;
+  Thank you,
+  ${APP_NAME}`;
 
   await transporter.sendMail({
     from,
-    to,
+    to: INVOICE_EMAIL_TO,
     subject,
     text,
     attachments: [

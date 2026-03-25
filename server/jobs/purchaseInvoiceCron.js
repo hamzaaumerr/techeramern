@@ -6,12 +6,11 @@ const CRON_EMAIL_ENABLED = String(process.env.CRON_EMAIL_ENABLED || "true").toLo
 
 export function startPurchaseInvoiceCron() {
   if (!CRON_EMAIL_ENABLED) {
-    console.log("CRON_EMAIL_ENABLED=false → Invoice cron disabled");
+    console.log("CRON_EMAIL_ENABLED=false → purchase invoice cron disabled");
     return;
   }
 
-  // Runs every 2 minutes → adjust as needed
-  cron.schedule("*/2 * * * *", async () => {
+  cron.schedule("0 0 * * *", async () => {
     console.log("Cron: Checking for unsent purchase invoices...");
 
     try {
@@ -22,24 +21,24 @@ export function startPurchaseInvoiceCron() {
         .lean();
 
       if (!invoices.length) {
-        console.log("Cron: No pending invoices.");
+        console.log("Cron: No pending purchase invoices.");
         return;
       }
 
-      console.log(`Cron: Found ${invoices.length} invoice(s) to send.`);
+      console.log(`Cron: Found ${invoices.length} purchase invoice(s) to send.`);
 
       for (const invoice of invoices) {
         try {
           await emailInvoiceWithPdf(invoice);
-          console.log("Invoice emailed:", invoice.invoiceNo);
+          console.log("Purchase Invoice emailed:", invoice.invoiceNo);
         } catch (err) {
-          console.error("Failed to send invoice:", invoice.invoiceNo, err);
+          console.error("Failed to send purchase invoice:", invoice.invoiceNo, err);
         }
       }
     } catch (err) {
-      console.error("Cron job error:", err);
+      console.error("Purchase Cron job error:", err);
     }
   });
 
-  console.log("Purchase Invoice Cron started (runs every 2 minutes).");
+  console.log("Purchase Invoice Cron started (runs every 24 hours at midnight).");
 }

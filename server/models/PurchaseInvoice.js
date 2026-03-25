@@ -35,14 +35,12 @@ const PurchaseInvoiceSchema = new mongoose.Schema(
 );
 
 const APP_NAME = process.env.APP_NAME || "App";
-const INVOICE_EMAIL_TO = process.env.INVOICE_EMAIL_TO || process.env.SMTP_TO || process.env.SMTP_USER;
+const INVOICE_EMAIL_TO = process.env.INVOICE_EMAIL_TO;
 const EMAIL_TRIGGER_ENABLED = String(process.env.EMAIL_TRIGGER_ENABLED || "true").toLowerCase() === "true";
 
 async function emailInvoiceWithPdf(doc) {
   if (!EMAIL_TRIGGER_ENABLED) {
-    console.log(
-      `[Email Trigger Disabled] Skipping email for Purchase Invoice #${doc.invoiceNo}`
-    );
+    console.log(`[Email Trigger Disabled] Skipping email for Purchase Invoice #${doc.invoiceNo}`);
     return;
   }
 
@@ -50,7 +48,7 @@ async function emailInvoiceWithPdf(doc) {
 
   const pdfBuffer = await buildPurchaseInvoicePdf(doc);
 
-  const from = `"${APP_NAME} Billing" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`;
+  const from = `"${APP_NAME} Billing" <${process.env.SMTP_FROM}>`;
   const subject = `Purchase Invoice #${doc.invoiceNo}`;
   const text = `Hi,
 
@@ -91,20 +89,6 @@ PurchaseInvoiceSchema.post("save", async function (doc) {
     }
   } catch (err) {
     console.error("[PurchaseInvoice post-save email] error:", err);
-  }
-});
-
-PurchaseInvoiceSchema.post("insertMany", async function (docs) {
-  try {
-    if (Array.isArray(docs)) {
-      for (const d of docs) {
-        if (!d.emailedAt) {
-          await emailInvoiceWithPdf(d);
-        }
-      }
-    }
-  } catch (err) {
-    console.error("[PurchaseInvoice post-insertMany email] error:", err);
   }
 });
 
