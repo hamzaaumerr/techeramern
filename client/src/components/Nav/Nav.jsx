@@ -155,6 +155,15 @@ export default function Nav() {
               {/* ADMIN ONLY DROPDOWNS */}
               {isAdmin && (
                 <>
+                  {/* Admin Dashboard */}
+                  <NavLink
+                    to="/admin-dashboard"
+                    end
+                    className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+                  >
+                    Dashboard
+                  </NavLink>
+                
                   {/* INVENTORY DROPDOWN */}
                   <div
                     className={`dropdown ${inventoryActive ? "active" : ""}`}

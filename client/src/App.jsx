@@ -5,6 +5,7 @@ import PublicRoute from "./Routes/PublicRoute.jsx";
 import Register from "./pages/Register/Register.jsx";
 import Login from "./pages/Login/Login.jsx";
 import Home from "./pages/Home/Home.jsx";
+import AdminDashboard from "./pages/AdminDashboard/AdminDashboard.jsx";
 import UserProfile from "./pages/UserProfile/UserProfile.jsx";
 import EditProfile from "./pages/UserProfile/EditProfile.jsx";
 import Nav from "./components/Nav/Nav.jsx";
@@ -42,7 +43,7 @@ export default function App() {
       />
 
       <Routes>
-        {/* ✅ Home */}
+        {/* Home */}
         <Route
           path="/"
           element={
@@ -52,7 +53,7 @@ export default function App() {
           }
         />
 
-        {/* ✅ User Profile */}
+        {/* User Profile */}
         <Route
           path="/profile"
           element={
@@ -62,7 +63,7 @@ export default function App() {
           }
         />
 
-        {/* ✅ Edit Profile */}
+        {/* Edit Profile */}
         <Route
           path="/edit-profile"
           element={
@@ -72,7 +73,7 @@ export default function App() {
           }
         />
 
-        {/* ✅ ADMIN: INVENTORY (Nested) */}
+        {/* ADMIN: INVENTORY (Nested) */}
         <Route
           path="/inventory"
           element={
@@ -95,7 +96,7 @@ export default function App() {
           <Route path="inventory-list/:id" element={<ViewInventory />} />
         </Route>
 
-        {/* ✅ ADMIN: VENDOR (Nested) */}
+        {/* ADMIN: VENDOR (Nested) */}
         <Route
           path="/vendor"
           element={
@@ -112,7 +113,19 @@ export default function App() {
           <Route path="vendor-list/:id" element={<ViewVendor />} />
         </Route>
 
-        {/* ✅ Public */}
+        {/* Admin Dashboard */}
+        <Route
+          path="/admin-dashboard"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <AdminDashboard />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Public */}
         <Route
           path="/login"
           element={
@@ -131,7 +144,7 @@ export default function App() {
           }
         />
 
-        {/* ✅ Fallback */}
+        {/* Fallback */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </Router>
