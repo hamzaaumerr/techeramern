@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../services/apiClient";
 
 function useDebouncedCallback(fn, delay = 350) {
-  const t = useRef();
+  const timer = useRef();
   return useCallback(
     (...args) => {
-      clearTimeout(t.current);
-      t.current = setTimeout(() => fn(...args), delay);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => fn(...args), delay);
     },
     [fn, delay]
   );
@@ -27,16 +27,22 @@ export default function usePaginatedList({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil((total || 0) / (limit || 1))),
-    [total, limit]
-  );
+  // Prevent NaN total pages
+  const totalPages = useMemo(() => {
+    const safeTotal = Number.isFinite(total) ? total : 0;
+    const safeLimit = Number(limit) || 1;
+    return Math.max(1, Math.ceil(safeTotal / safeLimit));
+  }, [total, limit]);
 
   const params = useMemo(() => {
     const p = { page, limit };
-    Object.entries(filters || {}).forEach(([k, v]) => {
-      if (v !== "" && v !== null && v !== undefined) p[k] = v;
+
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== "" && value !== null && value !== undefined) {
+        p[key] = value;
+      }
     });
+
     return p;
   }, [page, limit, filters]);
 
@@ -50,7 +56,7 @@ export default function usePaginatedList({
       if (mapResponse) {
         const mapped = mapResponse(res.data);
         setItems(mapped.items || []);
-        setTotal(mapped.total || mapped.items?.length || 0);
+        setTotal(mapped.total ?? (mapped.items?.length || 0));
       } else {
         if (Array.isArray(res.data)) {
           setItems(res.data);
@@ -67,15 +73,16 @@ export default function usePaginatedList({
     } catch (err) {
       setError(err);
       console.error("PaginatedList Error:", err);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }, [url, params, mapResponse]);
 
   const debouncedLoad = useDebouncedCallback(load, 350);
 
   useEffect(() => {
-    if (filters && Object.keys(filters).length > 0) debouncedLoad();
+    // Use debounced load only when filters exist
+    if (Object.keys(filters).length > 0) debouncedLoad();
     else load();
   }, [load, debouncedLoad, filters, page, limit]);
 

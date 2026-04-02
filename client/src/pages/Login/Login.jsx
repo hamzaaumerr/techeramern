@@ -43,7 +43,8 @@ export default function Login() {
               login(res.data.token, res.data.user);
 
               toast.success("Login successful.", { autoClose: 2000 });
-              navigate("/", { replace: true });
+              
+              navigate("/profile", { replace: true });
             } catch (e) {
               toast.error(
                 e.response?.data?.message || "Invalid email or password."

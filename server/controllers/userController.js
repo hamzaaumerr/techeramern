@@ -5,10 +5,8 @@ import { supabase } from "../config/supabaseClient.js";
 
 const nameRegex = /^[A-Za-z\s'-]+$/;
 const passwordStrongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/;
-
 const USER_BUCKET = process.env.SUPABASE_USER_BUCKET || "profile-images";
 
-/* ---------- Supabase helpers ---------- */
 function safeSlug(str = "") {
   return String(str)
     .toLowerCase()
@@ -25,8 +23,7 @@ function buildProfilePath(userId, firstName, originalname) {
 }
 
 async function uploadToSupabase(file, storagePath) {
-  const { error } = await supabase
-    .storage
+  const { error } = await supabase.storage
     .from(USER_BUCKET)
     .upload(storagePath, file.buffer, {
       contentType: file.mimetype,
@@ -43,19 +40,20 @@ async function uploadToSupabase(file, storagePath) {
 
 async function removeFromSupabase(storagePath) {
   if (!storagePath) return;
-  const { error } = await supabase.storage.from(USER_BUCKET).remove([storagePath]);
+  const { error } = await supabase.storage
+    .from(USER_BUCKET)
+    .remove([storagePath]);
+
   if (error) {
-    // Non-fatal: log only
     console.warn("Supabase remove warning:", error.message);
   }
 }
 
-/* ---------- Controllers ---------- */
+// Get logged-in user profile
 export const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select(
-      "_id firstName lastName email age gender role profileImage"
-    );
+    const user = await User.findById(req.user.id).populate("roleId");
+
     if (!user) return res.status(404).json({ message: "User not found" });
 
     return res.json({
@@ -65,24 +63,29 @@ export const getMe = async (req, res) => {
       email: user.email,
       age: user.age,
       gender: user.gender,
-      role: user.role,
+      roleId: user.roleId?._id || null,
+      roleName: user.roleId?.roleName || null,
+      roleMap: user.roleId?.roleMap || {},
       profileImage: user.profileImage || null,
     });
-  } catch (e) {
-    console.error("getMe error:", e);
-    return res.status(500).json({ message: "Server error. Please try again." });
+  } catch (err) {
+    console.error("getMe error:", err);
+    return res.status(500).json({ message: "Server error" });
   }
 };
 
 export const updateMe = async (req, res) => {
   try {
-    const { firstName, lastName, age, gender, currentPassword, newPassword } = req.body;
+    const { firstName, lastName, age, gender, currentPassword, newPassword } =
+      req.body;
 
-    // Build updates after validation
     const updates = {};
 
-    // firstName
-    if (typeof firstName !== "undefined") {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    // First Name
+    if (firstName !== undefined) {
       const fn = String(firstName).trim();
       if (fn.length < 2 || fn.length > 50 || !nameRegex.test(fn)) {
         return res.status(400).json({
@@ -93,8 +96,8 @@ export const updateMe = async (req, res) => {
       updates.firstName = fn;
     }
 
-    // lastName
-    if (typeof lastName !== "undefined") {
+    // Last Name
+    if (lastName !== undefined) {
       const ln = String(lastName).trim();
       if (ln.length < 2 || ln.length > 50 || !nameRegex.test(ln)) {
         return res.status(400).json({
@@ -105,85 +108,115 @@ export const updateMe = async (req, res) => {
       updates.lastName = ln;
     }
 
-    // age
-    if (typeof age !== "undefined") {
-      const ageNum = Number(age);
-      if (!Number.isInteger(ageNum) || ageNum < 13 || ageNum > 120) {
+    // Age
+    if (age !== undefined) {
+      const a = Number(age);
+      if (!Number.isInteger(a) || a < 13 || a > 120) {
         return res.status(400).json({
           message: "Age must be an integer between 13 and 120",
         });
       }
-      updates.age = ageNum;
+      updates.age = a;
     }
 
-    // gender
-    if (typeof gender !== "undefined") {
+    // Gender
+    if (gender !== undefined) {
       const g = String(gender).trim().toLowerCase();
       if (!["male", "female"].includes(g)) {
-        return res.status(400).json({ message: "Gender must be 'male' or 'female'" });
+        return res.status(400).json({
+          message: "Gender must be 'male' or 'female'",
+        });
       }
       updates.gender = g;
     }
 
-    const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    // Handle password change if requested
+    // Password change
     if (newPassword) {
-      if (!currentPassword) {
-        return res
-          .status(400)
-          .json({ message: "Current password is required to set a new password" });
-      }
+      if (!currentPassword)
+        return res.status(400).json({
+          message: "Current password required",
+        });
 
-      const isMatch = await bcrypt.compare(currentPassword, user.password);
-      if (!isMatch) {
-        return res.status(400).json({ message: "Current password is incorrect" });
-      }
+      const match = await bcrypt.compare(currentPassword, user.password);
+      if (!match)
+        return res.status(400).json({ message: "Current password incorrect" });
 
-      if (!passwordStrongRegex.test(newPassword)) {
+      if (!passwordStrongRegex.test(newPassword))
         return res.status(400).json({
           message:
-            "Password must be 8+ chars and include uppercase, lowercase, number, and special character.",
+            "Password must be 8+ chars, include uppercase, lowercase, number & special character",
         });
-      }
 
-      const hashed = await bcrypt.hash(newPassword, 10);
-      user.password = hashed;
+      updates.password = await bcrypt.hash(newPassword, 10);
     }
 
-    // ---------- NEW: Handle profile image (optional) ----------
+    // Profile image
     if (req.file) {
-      const firstNameForPath = updates.firstName || user.firstName || "user";
-      const storagePath = buildProfilePath(user._id, firstNameForPath, req.file.originalname);
+      const first = updates.firstName || user.firstName || "user";
+      const storagePath = buildProfilePath(
+        user._id,
+        first,
+        req.file.originalname
+      );
 
       const uploaded = await uploadToSupabase(req.file, storagePath);
       updates.profileImage = uploaded.publicUrl;
       updates.profileImagePath = uploaded.storagePath;
 
-      // Remove the old image (non-fatal if it fails)
-      if (user.profileImagePath && user.profileImagePath !== uploaded.storagePath) {
+      if (
+        user.profileImagePath &&
+        user.profileImagePath !== uploaded.storagePath
+      ) {
         await removeFromSupabase(user.profileImagePath);
       }
     }
 
-    // Apply validated updates
+    // Apply updates
     Object.assign(user, updates);
     await user.save();
 
-    // Return updated public user
+    // Reload AFTER update so roleMap is included
+    const populatedUser = await User.findById(user._id).populate("roleId");
+
     return res.json({
-      id: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      age: user.age,
-      gender: user.gender,
-      role: user.role,
-      profileImage: user.profileImage || null,
+      id: populatedUser._id,
+      firstName: populatedUser.firstName,
+      lastName: populatedUser.lastName,
+      email: populatedUser.email,
+      age: populatedUser.age,
+      gender: populatedUser.gender,
+      status: populatedUser.status,
+      roleId: populatedUser.roleId?._id || null,
+      roleName: populatedUser.roleId?.roleName || null,
+      roleMap: populatedUser.roleId?.roleMap || {},
+      profileImage: populatedUser.profileImage || null,
+      profileImagePath: populatedUser.profileImagePath || null,
     });
-  } catch (e) {
-    console.error("updateMe error:", e);
-    return res.status(500).json({ message: "Server error. Please try again." });
+
+  } catch (err) {
+    console.error("updateMe error:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Admin: Get All Users
+export const getAllUsers = async (req, res) => {
+  try {
+    const users = await User.find().populate("roleId");
+    res.json(users);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Admin: Get Pending Users
+export const getPendingUsers = async (req, res) => {
+  try {
+    const users = await User.find({ status: "pending" });
+    res.json(users);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: "Server error" });
   }
 };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiEye, FiEdit2, FiTrash2, FiX } from "react-icons/fi";
@@ -7,7 +7,14 @@ import api from "../../services/apiClient";
 import usePaginatedList from "../../hooks/usePaginatedList";
 import SearchInput from "../../components/listing/SearchInput";
 import PerPageSelector from "../../components/listing/PerPageSelector";
-import { Table, THead, TBody, TRow, TH, TCell } from "../../components/listing/Table";
+import {
+  Table,
+  THead,
+  TBody,
+  TRow,
+  TH,
+  TCell,
+} from "../../components/listing/Table";
 import LoadingRow from "../../components/listing/LoadingRow";
 import EmptyRow from "../../components/listing/EmptyRow";
 import ActionButton from "../../components/listing/ActionButton";
@@ -19,19 +26,14 @@ import ThumbnailImage from "../../components/listing/ThumbnailImage";
 const currency = "PKR";
 
 export default function InventoryList() {
-  const token = useMemo(
-    () => (typeof window !== "undefined" ? localStorage.getItem("token") : null),
-    []
-  );
-
   const location = useLocation();
   const navigate = useNavigate();
+
   const qs = new URLSearchParams(location.search);
   const lowStockParam = qs.get("lowStock");
   const threshold = Number(lowStockParam);
   const isLowStockMode = Number.isFinite(threshold) && threshold > 0;
 
-  // Choose endpoint based on low-stock mode
   const listUrl = isLowStockMode ? `/inventory/low-stock` : `/inventory`;
 
   const {
@@ -50,18 +52,15 @@ export default function InventoryList() {
     url: listUrl,
     initialPage: 1,
     initialLimit: 10,
-    // include threshold only if in low-stock mode
     initialFilters: isLowStockMode ? { q: "", threshold } : { q: "" },
-    token,
   });
 
-  // Keep filters in sync if URL param changes after mount
+  // Sync threshold if URL changes
   useEffect(() => {
     if (isLowStockMode) {
       setFilter("threshold", threshold);
       setPage(1);
     } else {
-      // remove threshold if previously set
       if (filters.threshold) {
         setFilter("threshold", undefined);
         setPage(1);
@@ -92,10 +91,12 @@ export default function InventoryList() {
   };
 
   const clearLowStock = () => {
-    // Remove lowStock from URL and reset page
     const next = new URLSearchParams(location.search);
     next.delete("lowStock");
-    navigate({ pathname: "/inventory/inventory-list", search: next.toString() }, { replace: true });
+    navigate(
+      { pathname: "/inventory/inventory-list", search: next.toString() },
+      { replace: true }
+    );
     setFilter("threshold", undefined);
     setPage(1);
   };
@@ -129,7 +130,7 @@ export default function InventoryList() {
         </div>
       </div>
 
-      {/* Active filter chips */}
+      {/* Low stock chip */}
       {isLowStockMode && (
         <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
           <span
@@ -138,9 +139,9 @@ export default function InventoryList() {
               alignItems: "center",
               gap: 6,
               padding: "6px 10px",
-              background: "#fef3c7",      /* amber-100 */
-              color: "#92400e",           /* amber-800 */
-              border: "1px solid #fcd34d",/* amber-300 */
+              background: "#fef3c7",
+              color: "#92400e",
+              border: "1px solid #fcd34d",
               borderRadius: 999,
               fontSize: 13,
               fontWeight: 600,
@@ -216,15 +217,9 @@ export default function InventoryList() {
                 <TCell>{item.itemCode}</TCell>
                 <TCell>{item.name}</TCell>
                 <TCell>{item.category}</TCell>
-                <TCell>
-                  {item.wsPrice} {currency}
-                </TCell>
-                <TCell>
-                  {item.rtPrice} {currency}
-                </TCell>
-                <TCell>
-                  {item.costPrice} {currency}
-                </TCell>
+                <TCell>{item.wsPrice} {currency}</TCell>
+                <TCell>{item.rtPrice} {currency}</TCell>
+                <TCell>{item.costPrice} {currency}</TCell>
                 <TCell>{item.stockQuantity}</TCell>
 
                 <TCell>

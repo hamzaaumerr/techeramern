@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
 const nameRegex = /^[A-Za-z\s'-]+$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const passwordStrongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/;
 
 // REGISTER CONTROLLER
@@ -37,7 +38,6 @@ export const register = async (req, res) => {
     }
 
     // Validate email
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (email.length > 100 || !emailPattern.test(email)) {
       return res.status(400).json({ message: "Enter a valid email address" });
     }
@@ -82,7 +82,8 @@ export const register = async (req, res) => {
       age: ageNum,
       gender,
       password: hashedPassword,
-      role: "user",
+      roleId: null,
+      status: "pending"
     });
 
     await user.save();
@@ -108,7 +109,7 @@ export const login = async (req, res) => {
 
     email = String(email).trim().toLowerCase();
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).populate("roleId");
     if (!user) return res.status(400).json({ message: "Invalid credentials." });
 
     const isMatch = await bcrypt.compare(password, user.password);
@@ -121,8 +122,20 @@ export const login = async (req, res) => {
     const token = jwt.sign(
       { id: user._id, email: user.email, role: user.role },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "9h" }
     );
+
+    const roleInfo = user.roleId
+      ? {
+          roleId: user.roleId._id,
+          roleName: user.roleId.roleName,
+          roleMap: user.roleId.roleMap
+        }
+      : {
+          roleId: null,
+          roleName: "Pending",
+          roleMap: {}
+        };
 
     return res.json({
       token,
@@ -133,10 +146,11 @@ export const login = async (req, res) => {
         email: user.email,
         gender: user.gender,
         age: user.age,
-        role: user.role,
+        status: user.status,
+        ...roleInfo,
         profileImage: user.profileImage || null,
         profileImagePath: user.profileImagePath || null
-      },
+      }
     });
 
   } catch (error) {

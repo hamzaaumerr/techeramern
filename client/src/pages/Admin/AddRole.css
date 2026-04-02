@@ -1,0 +1,267 @@
+/* ===== Card container ===== */
+.addinventory-card {
+  background: #ffffff;
+  border: 1px solid #e6e9ef;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  padding: 24px;
+}
+
+/* ===== Heading ===== */
+.addinventory-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #111827;
+  text-align: center;
+}
+
+/* ===== Subtitle ===== */
+.addinventory-subtitle {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: #6b7280;
+  text-align: center;
+}
+
+/* ===== Form ===== */
+.form-group {
+  margin-bottom: 14px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+}
+
+/* Inputs */
+.input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 14px;
+  color: #111827;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input::placeholder {
+  color: #9ca3af;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #111827;
+  box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
+}
+
+/* Select */
+.input.select,
+select.input {
+  width: 100%;
+}
+
+/* ===== Textarea ===== */
+textarea.input {
+  width: 100%;
+  min-height: 96px;
+  height: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+/* ===== Primary button ===== */
+.button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.05s ease;
+}
+
+.button:hover:not(:disabled) {
+  background: #1f2937;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Secondary button */
+.button.secondary {
+  background: #111827;
+  color: #f3f4f6;
+}
+
+.button.secondary.small {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 12px;
+  margin-right: 8px;
+}
+
+/* ===== Error message ===== */
+.message {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #dc2626;
+}
+
+/* ===== Helper row ===== */
+.helper-row {
+  margin-top: 14px;
+  font-size: 12px;
+  color: #6b7280;
+  text-align: center;
+}
+
+/* ===== Grid for multiple fields ===== */
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+/* 2-column variant */
+.form-row.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* Layout wrapper */
+.addinventory-form .addinventory-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+/* ===== Responsive adjustments ===== */
+@media (max-width: 900px) {
+  .addinventory-form .addinventory-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 800px) {
+  .addinventory-card {
+    padding: 20px;
+  }
+  .form-row,
+  .form-row.two {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== Remove number arrows ===== */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* ===== Date input styling ===== */
+input[type="date"].input {
+  width: 93%;
+  height: 42px;
+}
+
+/* Permissions section heading */
+.addinventory-form h4 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 10px;
+}
+
+/* Permissions grid */
+.permissions-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Individual permission item */
+.perm-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* Hover effect */
+.perm-item:hover {
+  background: #f9fafb;
+  border-color: #c7d2fe;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+/* Checkbox styling */
+.perm-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #111827;
+  cursor: pointer;
+}
+
+/* Checked permission visual feedback */
+.perm-item input[type="checkbox"]:checked + span,
+.perm-item:has(input[type="checkbox"]:checked) {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #1e40af;
+}
+
+/* Improve focus accessibility */
+.perm-item input[type="checkbox"]:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1000px) {
+  .permissions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .permissions-grid {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+
+  .perm-item {
+    padding: 10px;
+  }
+}

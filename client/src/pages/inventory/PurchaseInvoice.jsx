@@ -41,9 +41,6 @@ export default function PurchaseInvoice() {
 
   const pendingRowIdRef = useRef(null);
 
-  const token =
-    typeof window !== "undefined" ? localStorage.getItem("token") : null;
-
   const computedRows = useMemo(
     () =>
       rows.map((r) => ({
@@ -292,7 +289,7 @@ export default function PurchaseInvoice() {
 
   useEffect(() => {
     loadVendors();
-  }, [token]);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

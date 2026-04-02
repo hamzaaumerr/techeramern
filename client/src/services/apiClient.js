@@ -7,23 +7,27 @@ class ApiClient {
       timeout: 15000,
     });
 
-    // Auto inject token in headers
     this.client.interceptors.request.use((config) => {
       const token =
-        typeof window !== "undefined" ? localStorage.getItem("token") : null;
+        typeof window !== "undefined"
+          ? localStorage.getItem("token")
+          : null;
 
       if (token) {
-        config.headers["Authorization"] = `Bearer ${token}`;
+        config.headers.Authorization = `Bearer ${token}`;
       }
+
       return config;
     });
 
-    // Handle all errors globally
     this.client.interceptors.response.use(
-      (res) => res,
-      (err) => {
-        console.error("API Error:", err.response?.data || err.message);
-        return Promise.reject(err);
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401) {
+          // trigger global logout
+          window.dispatchEvent(new Event("auth:logout"));
+        }
+        return Promise.reject(error);
       }
     );
   }
@@ -45,6 +49,5 @@ class ApiClient {
   }
 }
 
-// Export ONE instance
-const api = new ApiClient("http://localhost:5000/api");
+const api = new ApiClient("/api");
 export default api;

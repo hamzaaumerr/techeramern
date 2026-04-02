@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Formik, Form, Field, ErrorMessage } from "formik";
+import { evaluatePasswordStrength, passwordStrongRegex } from "../../utils/validation.js";
 import * as Yup from "yup";
 import axios from "axios";
 import { toast } from "react-toastify";
 import "./ForgotPasswordDialog.css";
-
-const passwordStrongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/;
 
 function formatMinutesSeconds(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -15,60 +14,18 @@ function formatMinutesSeconds(seconds) {
   return `${mins}m ${secs}s`;
 }
 
-function evaluatePasswordStrength(pw) {
-  if (!pw) {
-    return { score: 0, label: "Very Weak", color: "#d9534f", width: "0%" };
-  }
-
-  let score = 0;
-  const lengthScore = pw.length >= 8 ? (pw.length >= 12 ? 2 : 1) : 0;
-  const hasLower = /[a-z]/.test(pw) ? 1 : 0;
-  const hasUpper = /[A-Z]/.test(pw) ? 1 : 0;
-  const hasNumber = /\d/.test(pw) ? 1 : 0;
-  const hasSpecial = /[^\w\s]/.test(pw) ? 1 : 0;
-
-  score = lengthScore + hasLower + hasUpper + hasNumber + hasSpecial; // 0–6
-  if (score > 5) score = 5;
-
-  let label = "Very Weak";
-  let color = "#d9534f"; // red
-  const width = `${(score / 5) * 100}%`;
-
-  switch (true) {
-    case score <= 1:
-      label = "Very Weak";
-      color = "#d9534f";
-      break;
-    case score === 2:
-      label = "Weak";
-      color = "#f0ad4e"; // orange
-      break;
-    case score === 3:
-      label = "Fair";
-      color = "#f0d54e"; // yellow-ish
-      break;
-    case score === 4:
-      label = "Good";
-      color = "#5cb85c"; // green
-      break;
-    case score === 5:
-      label = "Strong";
-      color = "#2e8b57"; // darker green
-      break;
-    default:
-      break;
-  }
-
-  return { score, label, color, width };
-}
-
-/* === Schemas === */
 const EmailSchema = Yup.object({
-  email: Yup.string().trim().email("Enter a valid email address").required("Email is required"),
+  email: Yup.string()
+    .trim()
+    .email("Enter a valid email address")
+    .required("Email is required"),
 });
 
 const OtpSchema = Yup.object({
-  code: Yup.string().trim().matches(/^\d{6}$/, "Enter the 6-digit code").required("Code is required"),
+  code: Yup.string()
+    .trim()
+    .matches(/^\d{6}$/, "Enter the 6-digit code")
+    .required("Code is required"),
 });
 
 const ResetSchema = Yup.object({
@@ -84,20 +41,18 @@ const ResetSchema = Yup.object({
 });
 
 export default function ForgotPasswordDialog({ onClose }) {
-  const [stage, setStage] = useState("email"); // 'email' | 'otp' | 'reset'
+  const [stage, setStage] = useState("email"); 
   const [email, setEmail] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [retryAfter, setRetryAfter] = useState(0);
   const timerRef = useRef(null);
 
-  // Local state for password strength UI (reset stage)
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const strength = useMemo(
     () => evaluatePasswordStrength(newPasswordValue),
     [newPasswordValue]
   );
 
-  // Countdown management for retryAfter
   useEffect(() => {
     if (!retryAfter) return;
     timerRef.current = setInterval(() => {
@@ -120,14 +75,14 @@ export default function ForgotPasswordDialog({ onClose }) {
           <button className="close-btn" onClick={onClose}>×</button>
         </div>
 
-        {/* Stage 1: Request Code */}
+        {/* Stage 1: Request code */}
         {stage === "email" && (
           <Formik
             initialValues={{ email: "" }}
             validationSchema={EmailSchema}
             onSubmit={async (values, { setSubmitting }) => {
               try {
-                await axios.post("http://localhost:5000/api/auth/forgot-password", {
+                await axios.post("/api/auth/forgot-password", {
                   email: values.email.trim().toLowerCase(),
                 });
                 setEmail(values.email.trim().toLowerCase());
@@ -171,13 +126,15 @@ export default function ForgotPasswordDialog({ onClose }) {
         {/* Stage 2: Verify OTP */}
         {stage === "otp" && (
           <>
-            <p className="hint">Enter the 6‑digit code sent to <b>{email}</b>.</p>
+            <p className="hint">
+              Enter the code sent to <b>{email}</b>.
+            </p>
             <Formik
               initialValues={{ code: "" }}
               validationSchema={OtpSchema}
               onSubmit={async (values, { setSubmitting }) => {
                 try {
-                  const res = await axios.post("http://localhost:5000/api/auth/verify-otp", {
+                  const res = await axios.post("/api/auth/verify-otp", {
                     email,
                     code: values.code.trim(),
                   });
@@ -238,14 +195,14 @@ export default function ForgotPasswordDialog({ onClose }) {
           </>
         )}
 
-        {/* Stage 3: Reset Password (with strength meter + strong validation) */}
+        {/* Stage 3: Reset password */}
         {stage === "reset" && (
           <Formik
             initialValues={{ newPassword: "", confirmPassword: "" }}
             validationSchema={ResetSchema}
             onSubmit={async (values, { setSubmitting, resetForm }) => {
               try {
-                await axios.post("http://localhost:5000/api/auth/reset-password", {
+                await axios.post("/api/auth/reset-password", {
                   resetToken,
                   newPassword: values.newPassword,
                 });
@@ -281,8 +238,8 @@ export default function ForgotPasswordDialog({ onClose }) {
                           autoComplete="new-password"
                           {...field}
                           onChange={(e) => {
-                            field.onChange(e);          // keep Formik value in sync
-                            setNewPasswordValue(e.target.value); // update local strength state
+                            field.onChange(e);
+                            setNewPasswordValue(e.target.value);
                           }}
                         />
 

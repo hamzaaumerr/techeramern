@@ -4,11 +4,7 @@ import InventoryForm, { checkItemCodeAvailable } from "./InventoryForm";
 import "./AddInventory.css";
 import api from "../../services/apiClient";
 
-export default function AddInventory({ authToken }) {
-  const token =
-    authToken ||
-    (typeof window !== "undefined" ? localStorage.getItem("token") : null);
-
+export default function AddInventory() {
   const initialValues = {
     itemCode: "",
     name: "",
@@ -27,14 +23,10 @@ export default function AddInventory({ authToken }) {
     { setSubmitting, resetForm, setFieldError }
   ) => {
     try {
-      if (!token) {
-        toast.error("Not authorized. Please log in.");
-        setSubmitting(false);
-        return;
-      }
-
       const code = (values.itemCode || "").trim();
-      const available = await checkItemCodeAvailable(code, token);
+
+      // Check duplicate code using axios + token from interceptor
+      const available = await checkItemCodeAvailable(code);
       if (!available) {
         setFieldError("itemCode", "This item code already exists");
         setSubmitting(false);
@@ -48,7 +40,7 @@ export default function AddInventory({ authToken }) {
       formData.append("wsPrice", values.wsPrice);
       formData.append("rtPrice", values.rtPrice);
       formData.append("costPrice", values.costPrice);
-      formData.append("stockQuantity", values.stockQuantity ?? 0);
+      formData.append("stockQuantity", values.stockQuantity || 0);
 
       if (values.description?.trim()) {
         formData.append("description", values.description.trim());
@@ -62,9 +54,11 @@ export default function AddInventory({ authToken }) {
         formData.append("vendorId", values.vendorId);
       }
 
+      // API call (RBAC checks happen automatically)
       await api.post(`/inventory`, formData);
 
       toast.success("Inventory item added successfully");
+
       resetForm();
     } catch (e) {
       console.error("AddInventory Error:", e);
@@ -77,9 +71,11 @@ export default function AddInventory({ authToken }) {
       } else if (e.response?.status === 400) {
         toast.error(e.response?.data?.message || "Validation failed");
       } else if (e.response?.status === 401 || e.response?.status === 403) {
-        toast.error("Not authorized. Admin access required.");
+        toast.error("Not authorized. You do not have permission.");
       } else {
-        toast.error(e.response?.data?.message || "Failed to add inventory item");
+        toast.error(
+          e.response?.data?.message || "Failed to add inventory item"
+        );
       }
     } finally {
       setSubmitting(false);
@@ -98,7 +94,6 @@ export default function AddInventory({ authToken }) {
         onSubmit={handleAdd}
         submitLabel="Save Item"
         validateOnChange={false}
-        token={token}
       />
     </div>
   );

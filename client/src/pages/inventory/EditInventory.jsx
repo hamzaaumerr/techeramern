@@ -5,17 +5,14 @@ import InventoryForm, { checkItemCodeAvailable } from "./InventoryForm";
 import api from "../../services/apiClient";
 import "./AddInventory.css";
 
-export default function EditInventory({ authToken }) {
+export default function EditInventory() {
   const { id } = useParams();
   const navigate = useNavigate();
-
-  const token =
-    authToken ||
-    (typeof window !== "undefined" ? localStorage.getItem("token") : null);
 
   const [loading, setLoading] = useState(true);
   const [serverItem, setServerItem] = useState(null);
 
+  // Load the inventory item
   useEffect(() => {
     let mounted = true;
 
@@ -77,17 +74,12 @@ export default function EditInventory({ authToken }) {
 
   const handleUpdate = async (values, { setSubmitting, setFieldError }) => {
     try {
-      if (!token) {
-        toast.error("Not authorized. Please log in.");
-        setSubmitting(false);
-        return;
-      }
-
       const originalCode = serverItem?.itemCode || "";
       const newCode = (values.itemCode || "").trim();
 
+      // Check if new item code is valid
       if (newCode !== originalCode) {
-        const available = await checkItemCodeAvailable(newCode, token);
+        const available = await checkItemCodeAvailable(newCode);
         if (!available) {
           setFieldError("itemCode", "This item code already exists");
           setSubmitting(false);
@@ -121,6 +113,7 @@ export default function EditInventory({ authToken }) {
         formData.append("imageFile", values.imageFile);
       }
 
+      // Update API
       await api.put(`/inventory/${id}`, formData);
 
       toast.success("Inventory updated successfully");
@@ -136,7 +129,7 @@ export default function EditInventory({ authToken }) {
       } else if (e.response?.status === 400) {
         toast.error(e.response?.data?.message || "Validation failed");
       } else if (e.response?.status === 401 || e.response?.status === 403) {
-        toast.error("Not authorized. Admin access required.");
+        toast.error("Not authorized. You do not have permission.");
       } else {
         toast.error(
           e.response?.data?.message || "Failed to update inventory item"
@@ -169,7 +162,6 @@ export default function EditInventory({ authToken }) {
           submitLabel="Update Item"
           enableReinitialize
           validateOnChange={false}
-          token={token}
           existingImage={serverItem?.image}
         />
       </div>

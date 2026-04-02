@@ -3,60 +3,51 @@ import SaleInvoice from "../models/SaleInvoice.js";
 import Item from "../models/Item.js";
 import Counter from "../models/SaleCounter.js";
 
+//  GENERATE NEXT SALE INVOICE NO
 async function getNextSaleInvoiceNumber() {
   const counter = await Counter.findByIdAndUpdate(
     { _id: "sale_invoice" },
     { $inc: { seq: 1 } },
     { new: true, upsert: true }
   );
-
   return counter?.seq ?? 1;
 }
 
+// Helper
+const isObjectId = (v) => mongoose.Types.ObjectId.isValid(String(v));
+
+// CREATE SALE INVOICE
 export async function createSaleInvoice(req, res) {
   try {
-    const {
-      items,
-      customerName = "",
-      customerPhone = "",
-      discount = 0,
-    } = req.body;
+    const { items, customerName = "", customerPhone = "", discount = 0 } = req.body;
 
-    // Must have at least one item
+    // Must contain items
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: "No items provided" });
     }
 
-    // Normalize items
+    // Normalize
     const normalized = items.map((it) => ({
       itemCode: String(it.itemCode || "").trim(),
       name: String(it.name || "").trim(),
-      category: String(it.category || ""),
+      category: String(it.category || "").trim(),
       salePrice: Number(it.salePrice || 0),
       quantity: Number(it.quantity || 0),
     }));
 
-    // Validate each row
+    // Validate each item
     for (const it of normalized) {
       if (!/^\d{5}$/.test(it.itemCode)) {
-        return res.status(400).json({
-          message: `Invalid item code: ${it.itemCode}`,
-        });
+        return res.status(400).json({ message: `Invalid item code: ${it.itemCode}` });
       }
       if (!it.name) {
-        return res
-          .status(400)
-          .json({ message: `Missing name for ${it.itemCode}` });
+        return res.status(400).json({ message: `Missing name for ${it.itemCode}` });
       }
       if (!it.category) {
-        return res.status(400).json({
-          message: `Missing category for ${it.itemCode}`,
-        });
+        return res.status(400).json({ message: `Missing category for ${it.itemCode}` });
       }
       if (it.salePrice < 0) {
-        return res
-          .status(400)
-          .json({ message: `Negative sale price for ${it.itemCode}` });
+        return res.status(400).json({ message: `Negative sale price for ${it.itemCode}` });
       }
       if (!Number.isFinite(it.quantity) || it.quantity <= 0) {
         return res.status(400).json({
@@ -65,7 +56,7 @@ export async function createSaleInvoice(req, res) {
       }
     }
 
-    // Ensure item codes exist
+    // Check item existence + stock
     const wantedCodes = normalized.map((n) => n.itemCode);
     const foundItems = await Item.find(
       { itemCode: { $in: wantedCodes } },
@@ -83,11 +74,9 @@ export async function createSaleInvoice(req, res) {
       });
     }
 
-    // Ensure enough stock exists
     const insufficient = normalized.filter(
       (it) => stockMap[it.itemCode] < it.quantity
     );
-
     if (insufficient.length > 0) {
       return res.status(400).json({
         message: "Insufficient stock",
@@ -101,15 +90,14 @@ export async function createSaleInvoice(req, res) {
       lineTotal: Number((n.salePrice * n.quantity).toFixed(2)),
     }));
 
-    const serverSubTotal = itemsWithTotals.reduce(
-      (sum, r) => sum + r.lineTotal,
-      0
-    );
+    const subTotal = itemsWithTotals.reduce((sum, r) => sum + r.lineTotal, 0);
     const safeDiscount = Math.max(Number(discount) || 0, 0);
-    const serverGrand = Number((serverSubTotal - safeDiscount).toFixed(2));
+    const grandTotal = Number((subTotal - safeDiscount).toFixed(2));
 
-    // Get invoice number
+    // Generate invoice number
     const invoiceNo = await getNextSaleInvoiceNumber();
+
+    const actor = req.user?.email || req.user?.id || "system";
 
     // Create invoice
     const invoice = await SaleInvoice.create({
@@ -117,22 +105,21 @@ export async function createSaleInvoice(req, res) {
       customerName,
       customerPhone,
       items: itemsWithTotals,
-      subTotal: serverSubTotal,
+      subTotal,
       discount: safeDiscount,
-      grandTotal: serverGrand,
+      grandTotal,
+      createdBy: actor,
     });
 
-    // Decrease stock
-    const stockOps = itemsWithTotals.map((it) => ({
-      updateOne: {
-        filter: { itemCode: it.itemCode },
-        update: { $inc: { stockQuantity: -it.quantity } },
-      },
-    }));
-
-    if (stockOps.length) {
-      await Item.bulkWrite(stockOps);
-    }
+    // Reduce stock
+    await Item.bulkWrite(
+      itemsWithTotals.map((it) => ({
+        updateOne: {
+          filter: { itemCode: it.itemCode },
+          update: { $inc: { stockQuantity: -it.quantity } },
+        },
+      }))
+    );
 
     return res.status(201).json({
       message: "Sale invoice saved",
@@ -149,6 +136,7 @@ export async function createSaleInvoice(req, res) {
   }
 }
 
+// LIST SALE INVOICES
 export async function listSaleInvoices(req, res) {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -156,9 +144,9 @@ export async function listSaleInvoices(req, res) {
     const skip = (page - 1) * limit;
 
     const { search, dateFrom, dateTo } = req.query;
-
     const filter = {};
 
+    // Date filter
     if (dateFrom || dateTo) {
       filter.createdAt = {};
       if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
@@ -169,17 +157,16 @@ export async function listSaleInvoices(req, res) {
       }
     }
 
-    if (search && String(search).trim() !== "") {
-      const s = String(search).trim();
+    // Search
+    if (search && search.trim() !== "") {
+      const s = search.trim();
       const maybeNumber = Number(s);
 
-      const orConditions = [];
+      const or = [];
 
-      if (Number.isFinite(maybeNumber)) {
-        orConditions.push({ invoiceNo: maybeNumber });
-      }
+      if (Number.isFinite(maybeNumber)) or.push({ invoiceNo: maybeNumber });
 
-      orConditions.push({
+      or.push({
         items: {
           $elemMatch: {
             $or: [
@@ -190,10 +177,10 @@ export async function listSaleInvoices(req, res) {
         },
       });
 
-      orConditions.push({ customerName: new RegExp(s, "i") });
-      orConditions.push({ customerPhone: new RegExp(s, "i") });
+      or.push({ customerName: new RegExp(s, "i") });
+      or.push({ customerPhone: new RegExp(s, "i") });
 
-      filter.$or = orConditions;
+      filter.$or = or;
     }
 
     const [items, total] = await Promise.all([
@@ -202,7 +189,6 @@ export async function listSaleInvoices(req, res) {
         .skip(skip)
         .limit(limit)
         .lean(),
-
       SaleInvoice.countDocuments(filter),
     ]);
 
@@ -222,20 +208,23 @@ export async function listSaleInvoices(req, res) {
   }
 }
 
+// GET SALE INVOICE BY ID
 export async function getSaleInvoiceById(req, res) {
   try {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(String(id))) {
-      return res.status(400).json({ message: "Invalid invoice id" });
+      return res.status(400).json({ message: "Invalid invoice ID" });
     }
 
     const invoice = await SaleInvoice.findById(id).lean();
-    if (!invoice)
+    if (!invoice) {
       return res.status(404).json({ message: "Invoice not found" });
+    }
 
     res.json(invoice);
   } catch (err) {
+    console.error("getSaleInvoiceById error:", err);
     return res.status(500).json({
       message: "Server error",
       error: err.message,
@@ -243,17 +232,20 @@ export async function getSaleInvoiceById(req, res) {
   }
 }
 
+// DELETE SALE INVOICE
 export async function deleteSaleInvoice(req, res) {
   try {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(String(id))) {
-      return res.status(400).json({ message: "Invalid invoice id" });
+      return res.status(400).json({ message: "Invalid invoice ID" });
     }
 
-    const invoice = await SaleInvoice.findByIdAndDelete(id);
-    if (!invoice)
+    const deleted = await SaleInvoice.findByIdAndDelete(id);
+
+    if (!deleted) {
       return res.status(404).json({ message: "Invoice not found" });
+    }
 
     return res.json({ message: "Invoice deleted" });
   } catch (err) {

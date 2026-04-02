@@ -1,0 +1,69 @@
+/* ===== Page Wrapper ===== */
+.unauthorized-page {
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* ===== Card ===== */
+.unauthorized-card {
+  background: #ffffff;
+  border: 1px solid #e6e9ef;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  padding: 30px 26px;
+  max-width: 520px;
+  width: 100%;
+  text-align: center;
+}
+
+/* ===== Heading ===== */
+.unauthorized-card h1 {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #dc2626;
+}
+
+/* ===== Message ===== */
+.unauthorized-card p {
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+/* ===== Optional Action Button ===== */
+.unauthorized-card .button {
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.05s ease;
+}
+
+.unauthorized-card .button:hover {
+  background: #1f2937;
+}
+
+.unauthorized-card .button:active {
+  transform: translateY(1px);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 600px) {
+  .unauthorized-card {
+    padding: 24px 18px;
+  }
+
+  .unauthorized-card h1 {
+    font-size: 20px;
+  }
+}

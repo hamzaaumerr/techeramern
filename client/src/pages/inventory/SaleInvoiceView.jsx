@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import jsPDF from "jspdf";
@@ -15,15 +15,10 @@ const fmtDate = (val) => (val ? new Date(val).toLocaleString() : "-");
 export default function SaleInvoiceView() {
   const { id } = useParams();
 
-  const token = useMemo(
-    () => (typeof window !== "undefined" ? localStorage.getItem("token") : null),
-    []
-  );
-
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // ---------------- TEXT-BASED PDF (aligned like Purchase) ----------------
+  // ---------------- TEXT-BASED PDF ----------------
   const downloadPDF = () => {
     if (!invoice) return;
 
@@ -134,7 +129,7 @@ export default function SaleInvoiceView() {
     return () => {
       active = false;
     };
-  }, [id, token]);
+  }, [id]);
 
   if (loading)
     return <div className="pi-card" style={{ textAlign: "center" }}>Loading...</div>;

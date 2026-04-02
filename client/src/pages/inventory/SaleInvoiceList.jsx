@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiEye, FiTrash2 } from "react-icons/fi";
@@ -20,10 +19,6 @@ import { formatMoney, formatDate } from "../../utils/format";
 const CURRENCY = "PKR";
 
 export default function SaleInvoiceList() {
-  const token = useMemo(
-    () => (typeof window !== "undefined" ? localStorage.getItem("token") : null),
-    []
-  );
 
   const {
     items: invoices,
@@ -42,7 +37,6 @@ export default function SaleInvoiceList() {
     initialPage: 1,
     initialLimit: 10,
     initialFilters: { search: "", dateFrom: "", dateTo: "" },
-    token,
   });
 
   const handleRefresh = async () => {

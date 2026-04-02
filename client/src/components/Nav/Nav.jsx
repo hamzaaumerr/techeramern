@@ -6,20 +6,18 @@ import { useEffect, useRef, useState } from "react";
 
 export default function Nav() {
   const { pathname } = useLocation();
-  const { isAuthenticated, isAdmin, user, logout } = useAuth();
+  const { isAuthenticated, user, roleMap, logout } = useAuth();
   const navigate = useNavigate();
 
-  // --- Inventory dropdown ---
   const [openInventory, setOpenInventory] = useState(false);
-  const inventoryRef = useRef(null);
-
-  // --- Vendor dropdown ---
   const [openVendor, setOpenVendor] = useState(false);
-  const vendorRef = useRef(null);
-
-  // --- Account dropdown (avatar menu) ---
   const [openAccount, setOpenAccount] = useState(false);
+  const [openRoles, setOpenRoles] = useState(false);
+
+  const inventoryRef = useRef(null);
+  const vendorRef = useRef(null);
   const accountRef = useRef(null);
+  const roleRef = useRef(null);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -33,16 +31,19 @@ export default function Nav() {
       if (accountRef.current && !accountRef.current.contains(e.target)) {
         setOpenAccount(false);
       }
+      if (roleRef.current && !roleRef.current.contains(e.target)) {
+        setOpenRoles(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Close dropdowns when route changes
   useEffect(() => {
     setOpenInventory(false);
     setOpenVendor(false);
     setOpenAccount(false);
+    setOpenRoles(false);
   }, [pathname]);
 
   const handleLogout = () => {
@@ -92,24 +93,18 @@ export default function Nav() {
 
   const inventoryActive = pathname.startsWith("/inventory");
   const vendorActive = pathname.startsWith("/vendor");
+  const roleActive = pathname.startsWith("/role");
 
-  // Build initials: First+Last if available; otherwise from email username
   const getInitials = () => {
     const first = (user?.firstName || "").trim();
     const last = (user?.lastName || "").trim();
     if (first || last) {
-      const a = first ? first[0] : "";
-      const b = last ? last[0] : "";
-      return (a + b || a || b || "U").toUpperCase();
+      return ((first[0] || "") + (last[0] || "")).toUpperCase();
     }
     const email = (user?.email || "").trim();
-    if (!email) return "U";
-    const username = email.split("@")[0] || "U";
-    if (username.length === 1) return username.toUpperCase();
-    return (username[0] + username[1]).toUpperCase();
+    return email ? email.substring(0, 2).toUpperCase() : "U";
   };
 
-  // Use profileImage from user object (populated on login/getMe)
   const avatarUrl = user?.profileImage || null;
 
   return (
@@ -124,6 +119,7 @@ export default function Nav() {
           TechEra
         </Link>
 
+        {/* NAV LINKS */}
         <div className="links">
           {!isAuthenticated ? (
             <>
@@ -152,39 +148,75 @@ export default function Nav() {
                 Home
               </NavLink>
 
-              {/* ADMIN ONLY DROPDOWNS */}
-              {isAdmin && (
-                <>
-                  {/* Admin Dashboard */}
-                  <NavLink
-                    to="/admin-dashboard"
-                    end
-                    className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-                  >
-                    Dashboard
-                  </NavLink>
-                
-                  {/* INVENTORY DROPDOWN */}
-                  <div
-                    className={`dropdown ${inventoryActive ? "active" : ""}`}
-                    ref={inventoryRef}
-                    onMouseEnter={() => setOpenInventory(true)}
-                    onMouseLeave={() => setOpenInventory(false)}
-                  >
-                    <button
-                      className="nav-link dropdown-toggle"
-                      aria-haspopup="true"
-                      aria-expanded={openInventory}
-                      onClick={() => setOpenInventory((o) => !o)}
-                    >
-                      Inventory
-                      <span className={`chevron ${openInventory ? "up" : "down"}`} />
-                    </button>
+              {/* ADMIN DASHBOARD (RBAC) */}
+              {roleMap?.AdminDashboard && (
+                <NavLink
+                  to="/admin-dashboard"
+                  end
+                  className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+                >
+                  Dashboard
+                </NavLink>
+              )}
 
-                    <div
-                      className={`dropdown-menu ${openInventory ? "show" : ""}`}
-                      role="menu"
-                    >
+              {/* ROLE MANAGEMENT DROPDOWN */}
+              {roleMap?.RoleModule && (
+                <div
+                  className={`dropdown ${roleActive ? "active" : ""}`}
+                  ref={roleRef}
+                  onMouseEnter={() => setOpenRoles(true)}
+                  onMouseLeave={() => setOpenRoles(false)}
+                >
+                  <button
+                    className="nav-link dropdown-toggle"
+                    onClick={() => setOpenRoles((o) => !o)}
+                  >
+                    Roles
+                    <span className={`chevron ${openRoles ? "up" : "down"}`} />
+                  </button>
+
+                  <div className={`dropdown-menu ${openRoles ? "show" : ""}`}>
+                    {roleMap?.AddRole && (
+                      <NavLink to="/role/add-role" className="dropdown-item">
+                        Add Role
+                      </NavLink>
+                    )}
+
+                    {roleMap?.ViewRole && (
+                      <NavLink to="/role/role-list" className="dropdown-item">
+                        Role List
+                      </NavLink>
+                    )}
+
+                    {roleMap?.AssignRole && (
+                      <NavLink to="/role/assign-role" className="dropdown-item">
+                        Assign Role
+                      </NavLink>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* INVENTORY DROPDOWN (RBAC) */}
+              {roleMap?.InventoryModule && (
+                <div
+                  className={`dropdown ${inventoryActive ? "active" : ""}`}
+                  ref={inventoryRef}
+                  onMouseEnter={() => setOpenInventory(true)}
+                  onMouseLeave={() => setOpenInventory(false)}
+                >
+                  <button
+                    className="nav-link dropdown-toggle"
+                    aria-haspopup="true"
+                    aria-expanded={openInventory}
+                    onClick={() => setOpenInventory((o) => !o)}
+                  >
+                    Inventory
+                    <span className={`chevron ${openInventory ? "up" : "down"}`} />
+                  </button>
+
+                  <div className={`dropdown-menu ${openInventory ? "show" : ""}`} role="menu">
+                    {roleMap?.AddInventory && (
                       <NavLink
                         to="/inventory/add-inventory"
                         className={({ isActive }) =>
@@ -193,7 +225,9 @@ export default function Nav() {
                       >
                         Add Inventory
                       </NavLink>
+                    )}
 
+                    {roleMap?.ViewInventory && (
                       <NavLink
                         to="/inventory/inventory-list"
                         className={({ isActive }) =>
@@ -202,7 +236,9 @@ export default function Nav() {
                       >
                         Inventory List
                       </NavLink>
+                    )}
 
+                    {roleMap?.CreatePurchaseInvoice && (
                       <NavLink
                         to="/inventory/purchase-invoice"
                         className={({ isActive }) =>
@@ -211,7 +247,9 @@ export default function Nav() {
                       >
                         Purchase Invoice
                       </NavLink>
+                    )}
 
+                    {roleMap?.ViewPurchaseInvoices && (
                       <NavLink
                         to="/inventory/purchase-invoices"
                         className={({ isActive }) =>
@@ -220,7 +258,9 @@ export default function Nav() {
                       >
                         Purchase Invoice List
                       </NavLink>
+                    )}
 
+                    {roleMap?.CreateSaleInvoice && (
                       <NavLink
                         to="/inventory/sale-invoice"
                         className={({ isActive }) =>
@@ -229,7 +269,9 @@ export default function Nav() {
                       >
                         Sale Invoice
                       </NavLink>
+                    )}
 
+                    {roleMap?.ViewSaleInvoices && (
                       <NavLink
                         to="/inventory/sale-invoices"
                         className={({ isActive }) =>
@@ -238,30 +280,31 @@ export default function Nav() {
                       >
                         Sale Invoice List
                       </NavLink>
-                    </div>
+                    )}
                   </div>
+                </div>
+              )}
 
-                  {/* VENDOR DROPDOWN */}
-                  <div
-                    className={`dropdown ${vendorActive ? "active" : ""}`}
-                    ref={vendorRef}
-                    onMouseEnter={() => setOpenVendor(true)}
-                    onMouseLeave={() => setOpenVendor(false)}
+              {/* VENDOR DROPDOWN (RBAC) */}
+              {roleMap?.VendorModule && (
+                <div
+                  className={`dropdown ${vendorActive ? "active" : ""}`}
+                  ref={vendorRef}
+                  onMouseEnter={() => setOpenVendor(true)}
+                  onMouseLeave={() => setOpenVendor(false)}
+                >
+                  <button
+                    className="nav-link dropdown-toggle"
+                    aria-haspopup="true"
+                    aria-expanded={openVendor}
+                    onClick={() => setOpenVendor((o) => !o)}
                   >
-                    <button
-                      className="nav-link dropdown-toggle"
-                      aria-haspopup="true"
-                      aria-expanded={openVendor}
-                      onClick={() => setOpenVendor((o) => !o)}
-                    >
-                      Vendor
-                      <span className={`chevron ${openVendor ? "up" : "down"}`} />
-                    </button>
+                    Vendor
+                    <span className={`chevron ${openVendor ? "up" : "down"}`} />
+                  </button>
 
-                    <div
-                      className={`dropdown-menu ${openVendor ? "show" : ""}`}
-                      role="menu"
-                    >
+                  <div className={`dropdown-menu ${openVendor ? "show" : ""}`} role="menu">
+                    {roleMap?.AddVendor && (
                       <NavLink
                         to="/vendor/add-vendor"
                         className={({ isActive }) =>
@@ -270,7 +313,9 @@ export default function Nav() {
                       >
                         Add Vendor
                       </NavLink>
+                    )}
 
+                    {roleMap?.ViewVendors && (
                       <NavLink
                         to="/vendor/vendor-list"
                         className={({ isActive }) =>
@@ -279,12 +324,12 @@ export default function Nav() {
                       >
                         Vendor List
                       </NavLink>
-                    </div>
+                    )}
                   </div>
-                </>
+                </div>
               )}
 
-              {/* --- ACCOUNT AVATAR MENU --- */}
+              {/* ACCOUNT DROPDOWN */}
               <div
                 className={`dropdown account ${openAccount ? "open" : ""}`}
                 ref={accountRef}
@@ -301,68 +346,42 @@ export default function Nav() {
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
-                      alt={`${user?.firstName || ""} ${user?.lastName || ""}`.trim() || user?.email || "User"}
+                      alt="user avatar"
                       className="avatar-img"
                       loading="lazy"
                       onError={(e) => {
-                        // If image link fails (e.g., deleted from bucket), hide image to show fallback
                         e.currentTarget.style.display = "none";
-                        const sib = e.currentTarget.nextElementSibling;
-                        if (sib) sib.style.display = "inline-flex";
                       }}
                     />
-                  ) : null}
-
-                  {/* Text fallback (initials) */}
-                  <span
-                    className="avatar-fallback"
-                    style={{ display: avatarUrl ? "none" : "inline-flex" }}
-                    aria-hidden={!!avatarUrl}
-                  >
-                    {getInitials()}
-                  </span>
+                  ) : (
+                    <span className="avatar-fallback">{getInitials()}</span>
+                  )}
                 </button>
 
-                <div
-                  className={`dropdown-menu right ${openAccount ? "show" : ""}`}
-                  role="menu"
-                >
+                <div className={`dropdown-menu right ${openAccount ? "show" : ""}`} role="menu">
                   <NavLink
                     to="/profile"
-                    className={({ isActive }) =>
-                      `dropdown-item ${isActive ? "active" : ""}`
-                    }
+                    className={({ isActive }) => `dropdown-item ${isActive ? "active" : ""}`}
                   >
                     Profile
                   </NavLink>
 
                   <NavLink
                     to="/edit-profile"
-                    className={({ isActive }) =>
-                      `dropdown-item ${isActive ? "active" : ""}`
-                    }
+                    className={({ isActive }) => `dropdown-item ${isActive ? "active" : ""}`}
                   >
                     Edit Profile
                   </NavLink>
 
-                  {/* Logout as TEXT (not a button) */}
                   <span
                     className="dropdown-item danger logout-text"
                     role="button"
-                    tabIndex={0}
                     onClick={handleLogout}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleLogout();
-                      }
-                    }}
                   >
                     Logout
                   </span>
                 </div>
               </div>
-              {/* --- END ACCOUNT AVATAR MENU --- */}
             </>
           )}
         </div>
